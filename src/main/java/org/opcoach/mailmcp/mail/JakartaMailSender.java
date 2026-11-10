@@ -1,6 +1,7 @@
 package org.opcoach.mailmcp.mail;
 
 import jakarta.activation.DataHandler;
+import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.Address;
 import jakarta.mail.Folder;
 import jakarta.mail.Message;
@@ -14,11 +15,13 @@ import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
 import jakarta.mail.util.ByteArrayDataSource;
 import org.opcoach.mailmcp.config.MailConfiguration;
+import org.opcoach.mailmcp.history.SendAttempt;
 
 import java.io.UnsupportedEncodingException;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.function.Consumer;
 
 public final class JakartaMailSender {
 
@@ -30,23 +33,20 @@ public final class JakartaMailSender {
         this.password = password;
     }
 
-    public SendEmailResult send(SendEmailCommand command) {
+    public SendEmailResult send(SendEmailCommand command, Consumer<String> accepted) {
+        Session smtpSession = Session.getInstance(JakartaMailSessions.smtpProperties(configuration.smtp()));
+        MimeMessage message;
+        String messageId;
         try {
-            Session smtpSession = Session.getInstance(JakartaMailSessions.smtpProperties(configuration.smtp()));
-            MimeMessage message = buildMessage(smtpSession, command);
-            sendMessage(smtpSession, message);
-            String copyStatus = appendToSent(message);
-            return new SendEmailResult(
-                    "sent",
-                    message.getMessageID(),
-                    command.allRecipients(),
-                    command.html(),
-                    copyStatus,
-                    configuration.sentMailbox()
-            );
+            message = buildMessage(smtpSession, command);
+            messageId = message.getMessageID();
         } catch (MessagingException | UnsupportedEncodingException exception) {
-            throw new MailOperationException("SMTP/MIME send failed: " + exception.getMessage(), exception);
+            throw new SmtpSendException(SendAttempt.Status.FAILED, "Could not prepare the email.", null, exception);
         }
+        sendMessage(smtpSession, message, () -> accepted.accept(messageId));
+        String copyStatus = appendToSent(message);
+        return new SendEmailResult(
+                "sent", messageId, command.allRecipients(), command.html(), copyStatus, configuration.sentMailbox());
     }
 
     private MimeMessage buildMessage(Session session, SendEmailCommand command) throws MessagingException, UnsupportedEncodingException {
@@ -65,11 +65,35 @@ public final class JakartaMailSender {
         return message;
     }
 
-    private void sendMessage(Session session, MimeMessage message) throws MessagingException {
+    private void sendMessage(Session session, MimeMessage message, Runnable accepted) {
         String protocol = JakartaMailSessions.smtpProtocol(configuration.smtp());
-        try (Transport transport = session.getTransport(protocol)) {
+        Transport transport = null;
+        try {
+            transport = session.getTransport(protocol);
             transport.connect(configuration.smtp().host(), configuration.smtp().port(), configuration.username(), password);
+        } catch (MessagingException exception) {
+            closeTransport(transport);
+            String detail = exception instanceof AuthenticationFailedException
+                    ? "SMTP authentication failed. Check the account password." : "Could not connect to the SMTP server.";
+            throw new SmtpSendException(SendAttempt.Status.FAILED, detail, null, exception);
+        }
+        try {
             transport.sendMessage(message, message.getAllRecipients());
+            accepted.run();
+        } catch (MessagingException exception) {
+            throw SmtpSendException.transmissionFailure(exception);
+        } finally {
+            closeTransport(transport);
+        }
+    }
+
+    private static void closeTransport(Transport transport) {
+        if (transport != null) {
+            try {
+                transport.close();
+            } catch (MessagingException | RuntimeException ignored) {
+                // A failed QUIT does not change the result of SMTP DATA.
+            }
         }
     }
 
@@ -120,7 +144,15 @@ public final class JakartaMailSender {
     }
 
     private String appendToSent(MimeMessage message) {
-        Session imapSession = Session.getInstance(JakartaMailSessions.imapProperties(configuration.imap()));
+        try {
+            Session imapSession = Session.getInstance(JakartaMailSessions.imapProperties(configuration.imap()));
+            return appendToSent(imapSession, message);
+        } catch (MessagingException | RuntimeException exception) {
+            return "failed: " + exception.getClass().getSimpleName();
+        }
+    }
+
+    private String appendToSent(Session imapSession, MimeMessage message) throws MessagingException {
         String protocol = JakartaMailSessions.imapProtocol(configuration.imap());
         try (Store store = imapSession.getStore(protocol)) {
             store.connect(configuration.imap().host(), configuration.imap().port(), configuration.username(), password);
@@ -135,8 +167,6 @@ public final class JakartaMailSender {
             } finally {
                 sent.close(false);
             }
-        } catch (MessagingException exception) {
-            return "failed: " + exception.getClass().getSimpleName();
         }
     }
 

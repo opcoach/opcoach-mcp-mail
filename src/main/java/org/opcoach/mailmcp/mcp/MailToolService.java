@@ -6,6 +6,8 @@ public interface MailToolService {
 
     Object sendEmail(Map<String, Object> arguments);
 
+    Object listSendAttempts(Map<String, Object> arguments);
+
     Object listMailboxes(Map<String, Object> arguments);
 
     Object searchMessages(Map<String, Object> arguments);

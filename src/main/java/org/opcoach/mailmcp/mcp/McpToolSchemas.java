@@ -41,6 +41,18 @@ public final class McpToolSchemas {
         );
     }
 
+    public static Map<String, Object> listSendAttempts() {
+        Map<String, Object> status = string("SMTP outcome. Accepted does not mean delivered.");
+        status.put("enum", List.of("accepted", "failed", "uncertain"));
+        return object(props(
+                entry("since", date("Inclusive first UTC date of the attempt.")),
+                entry("until", date("Inclusive last UTC date of the attempt.")),
+                entry("status", status),
+                entry("limit", integer("Maximum number of attempts in the page.", 1, 25, 10)),
+                entry("cursor", string("Pass the nextCursor from the preceding page with the same filters."))
+        ), List.of());
+    }
+
     public static Map<String, Object> searchMessages() {
         return object(
                 props(

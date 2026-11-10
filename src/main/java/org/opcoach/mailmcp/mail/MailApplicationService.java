@@ -3,8 +3,13 @@ package org.opcoach.mailmcp.mail;
 import org.opcoach.mailmcp.audit.AuditEvent;
 import org.opcoach.mailmcp.audit.AuditLogger;
 import org.opcoach.mailmcp.config.MailConfiguration;
+import org.opcoach.mailmcp.history.SendAttempt;
+import org.opcoach.mailmcp.history.SendHistoryQuery;
+import org.opcoach.mailmcp.history.SendHistoryStore;
 import org.opcoach.mailmcp.mcp.MailToolNames;
 import org.opcoach.mailmcp.mcp.MailToolService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -13,11 +18,13 @@ import java.util.Map;
 
 public final class MailApplicationService implements MailToolService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(MailApplicationService.class);
     private final MailConfiguration configuration;
     private final JakartaMailSender sender;
     private final JakartaImapClient imapClient;
     private final MailQueryParser queryParser;
     private final AuditLogger auditLogger;
+    private final SendHistoryStore sendHistory;
 
     public MailApplicationService(MailConfiguration configuration, String password) {
         this(configuration, password, AuditLogger.noop());
@@ -29,18 +36,69 @@ public final class MailApplicationService implements MailToolService {
         this.imapClient = new JakartaImapClient(configuration, password);
         this.queryParser = new MailQueryParser(configuration.limits(), configuration.defaultIncomingMailbox());
         this.auditLogger = auditLogger;
+        this.sendHistory = SendHistoryStore.forConfig(configuration.configPath());
     }
 
     @Override
     public Object sendEmail(Map<String, Object> arguments) {
+        SendEmailCommand command;
         try {
-            SendEmailCommand command = new SendEmailCommandParser(configuration.limits()).parse(arguments);
-            SendEmailResult result = sender.send(command);
-            auditLogger.record(AuditEvent.success(MailToolNames.SEND_EMAIL, configuration.sentMailbox(), result.messageId(), result.acceptedRecipients()));
-            return result;
-        } catch (RuntimeException exception) {
-            auditLogger.record(AuditEvent.failure(MailToolNames.SEND_EMAIL, configuration.sentMailbox()));
+            command = new SendEmailCommandParser(configuration.limits()).parse(arguments);
+        } catch (IllegalArgumentException exception) {
+            SendAttempt attempt = sendHistory.begin(List.of(), "");
+            finishAttempt(attempt.outcome(SendAttempt.Status.FAILED, "The send request was invalid.", null,
+                    SendAttempt.CopyStatus.NOT_ATTEMPTED, null));
+            auditSend(AuditEvent.failure(MailToolNames.SEND_EMAIL, configuration.sentMailbox()));
             throw exception;
+        }
+        SendAttempt attempt;
+        try {
+            attempt = sendHistory.begin(command.to(), command.subject());
+        } catch (RuntimeException exception) {
+            throw new MailOperationException("Could not record the send attempt. No email was sent.", exception);
+        }
+        SendEmailResult result;
+        try {
+            result = sender.send(command, messageId -> finishAttempt(attempt.outcome(
+                    SendAttempt.Status.ACCEPTED, "Accepted by SMTP; delivery is not verified.", null,
+                    SendAttempt.CopyStatus.UNKNOWN, messageId)));
+        } catch (SmtpSendException exception) {
+            finishAttempt(attempt.outcome(exception.status(), exception.getMessage(), exception.smtpCode(),
+                    SendAttempt.CopyStatus.NOT_ATTEMPTED, null));
+            auditSend(AuditEvent.failure(MailToolNames.SEND_EMAIL, configuration.sentMailbox()));
+            throw exception;
+        } catch (RuntimeException exception) {
+            finishAttempt(attempt.outcome(SendAttempt.Status.UNCERTAIN, "The send outcome could not be confirmed.", null,
+                    SendAttempt.CopyStatus.UNKNOWN, null));
+            auditSend(AuditEvent.failure(MailToolNames.SEND_EMAIL, configuration.sentMailbox()));
+            throw new MailOperationException("The send outcome could not be confirmed. Check before resending.", exception);
+        }
+        boolean copied = "saved".equals(result.sentCopyStatus());
+        finishAttempt(attempt.outcome(SendAttempt.Status.ACCEPTED,
+                "Accepted by SMTP; delivery is not verified.",
+                null, copied ? SendAttempt.CopyStatus.SAVED : SendAttempt.CopyStatus.FAILED, result.messageId()));
+        auditSend(AuditEvent.success(MailToolNames.SEND_EMAIL, configuration.sentMailbox(), result.messageId(), result.acceptedRecipients()));
+        return result;
+    }
+
+    @Override
+    public Object listSendAttempts(Map<String, Object> arguments) {
+        return SendHistoryQuery.parse(arguments).page(sendHistory.list());
+    }
+
+    private void finishAttempt(SendAttempt attempt) {
+        try {
+            sendHistory.complete(attempt);
+        } catch (RuntimeException exception) {
+            LOGGER.warn("Unable to update local send history for attempt {}.", attempt.id());
+        }
+    }
+
+    private void auditSend(AuditEvent event) {
+        try {
+            auditLogger.record(event);
+        } catch (RuntimeException exception) {
+            LOGGER.warn("Unable to write the audit event for the send attempt.");
         }
     }
 

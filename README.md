@@ -229,6 +229,8 @@ In the **Server** settings, enter an optional **Profile name** such as `🧠 Ide
 
 The **Email** column shows the configured IMAP username, which can differ from the sender address. It is available even when the MCP endpoint is stopped. Click the column header to sort by username.
 
+The **History** button shows the number of local send attempts for each profile. Open it to sort the journal, show failed or uncertain attempts, or remove one entry or the entire profile history. It only tracks sends made through this MCP server; it does not read the Sent folder. Deleting history never deletes mailbox messages. See the [send history specification](docs/specifications/140-historique-envoi.md).
+
 Import/export is intentionally non-secret. Exported files contain profile IDs and optional display names, local MCP ports, IMAP/SMTP hosts, security modes, usernames, sender identity, Reply-To, incoming folders, Sent folder, and Trash folder. They never contain mailbox passwords, vault passwords, bearer tokens, or stored local credentials. During import, profiles that already exist locally are unchecked by default; new profiles are checked by default. Imported profiles still require entering the mailbox password locally before use.
 
 ## Desktop Manager
@@ -469,6 +471,7 @@ Authentication: none for localhost
 ## Exposed Tools
 
 - `sendEmail`: sends a text or HTML email with base64 attachments, then attempts to copy it to Sent.
+- `listSendAttempts`: reads this profile's local send history, newest first, with optional UTC date and outcome filters. Pass `nextCursor` to continue. SMTP acceptance does not prove delivery.
 - `listMailboxes`: lists the available IMAP folders.
 - `searchMessages`: searches messages with text filters, inclusive received-date range (`since`/`until`), `limit`, and `beforeUid` cursor paging. Without an explicit `mailbox`, it searches every configured incoming folder.
 - `getMessage`: reads a specific message by UID.

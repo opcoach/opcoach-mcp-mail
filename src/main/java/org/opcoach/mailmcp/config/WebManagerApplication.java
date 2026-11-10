@@ -3,6 +3,7 @@ package org.opcoach.mailmcp.config;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.opcoach.mailmcp.config.ProfileTransfer.ProfileSnapshot;
+import org.opcoach.mailmcp.history.SendHistoryStore;
 import org.opcoach.mailmcp.mail.JakartaImapClient;
 import org.opcoach.mailmcp.mail.MailboxInfo;
 import org.opcoach.mailmcp.security.SafeErrorMessage;
@@ -36,6 +37,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -254,6 +256,10 @@ public final class WebManagerApplication {
                 send(exchange, 200, "text/html; charset=utf-8", checkDetailsPage(query));
                 return;
             }
+            if ("/history".equals(path) || "/history/delete".equals(path) || "/history/purge".equals(path)) {
+                handleHistory(exchange, method, path, query);
+                return;
+            }
             if ("GET".equals(method) && "/export".equals(path)) {
                 send(exchange, 200, "text/html; charset=utf-8", exportPage(query));
                 return;
@@ -279,6 +285,45 @@ public final class WebManagerApplication {
             String path = exchange.getRequestURI().getPath();
             String target = path.startsWith("/import") ? "/import" : path.startsWith("/export") ? "/export" : path.startsWith("/vault") ? "/vault" : "/";
             redirect(exchange, target, Map.of("error", SafeErrorMessage.clean(exception.getMessage())));
+        }
+    }
+
+    private void handleHistory(HttpExchange exchange, String method, String path, Map<String, String> query) throws IOException {
+        boolean reading = "/history".equals(path);
+        if (!(reading ? "GET" : "POST").equals(method)) {
+            exchange.getResponseHeaders().set("Allow", reading ? "GET" : "POST");
+            send(exchange, 405, "text/plain; charset=utf-8", "Method not allowed.");
+            return;
+        }
+        try {
+            String profile = required(query, "profile");
+            ServerRegistration registration = registry.list().stream()
+                    .filter(candidate -> candidate.profile().equals(profile))
+                    .findFirst().orElseThrow(() -> new ConfigurationException("Unknown profile."));
+            SendHistoryStore store = SendHistoryStore.forConfig(registration.configFile());
+            if (!reading) {
+                byte[] body = exchange.getRequestBody().readNBytes(2049);
+                if (body.length > 2048) {
+                    send(exchange, 413, "text/plain; charset=utf-8", "History request is too large.");
+                    return;
+                }
+                Map<String, String> form = parseForm(new String(body, StandardCharsets.UTF_8));
+                if ("/history/purge".equals(path)) {
+                    if (!"purge".equals(form.get("confirm"))) {
+                        send(exchange, 400, "text/plain; charset=utf-8", "Confirmation is required to clear this history.");
+                        return;
+                    }
+                    store.purge();
+                } else {
+                    store.delete(UUID.fromString(required(form, "id")));
+                }
+            }
+            send(exchange, 200, "text/html; charset=utf-8",
+                    new SendHistoryView(this::link).render(registration, store.list(), query));
+        } catch (ConfigurationException | IllegalArgumentException exception) {
+            send(exchange, 400, "text/plain; charset=utf-8", "Invalid send history request.");
+        } catch (RuntimeException exception) {
+            send(exchange, 500, "text/plain; charset=utf-8", "Unable to access the local send history.");
         }
     }
 
@@ -328,6 +373,7 @@ public final class WebManagerApplication {
         body.append(profileForm(selected));
         body.append("</section>");
         body.append("</main>");
+        body.append(SendHistoryView.dialog()).append(SendHistoryView.SCRIPT);
         body.append(autoRefreshScript(registrations, selected.profile(), sort, direction));
         body.append(pageEnd());
         return body.toString();
@@ -344,7 +390,7 @@ public final class WebManagerApplication {
                 .append(sortHeader("Email", "email", sort, direction))
                 .append("</th><th>")
                 .append(sortHeader("URL", "url", sort, direction))
-                .append("</th><th>Status</th><th>Mail check</th></tr></thead><tbody>");
+                .append("</th><th>Status</th><th>Mail check</th><th class=\"history-column\" scope=\"col\">History</th></tr></thead><tbody>");
         for (ServerRow row : sortedServerRows(registrations, sort, direction)) {
             ServerRegistration registration = row.registration();
             boolean selected = registration.profile().equals(selectedProfile);
@@ -353,7 +399,7 @@ public final class WebManagerApplication {
             String rowLink = link("/", Map.of("profile", registration.profile(), "sort", sort, "dir", direction));
             html.append("<tr class=\"").append(selected ? "selected" : "").append("\" onclick=\"location.href='")
                     .append(js(rowLink))
-                    .append("'\" tabindex=\"0\" onkeydown=\"if(event.key==='Enter'){location.href='")
+                    .append("'\" tabindex=\"0\" onkeydown=\"if(event.target===this && event.key==='Enter'){location.href='")
                     .append(js(rowLink))
                     .append("'}\">");
             html.append("<td><a class=\"profile-name\" onclick=\"event.stopPropagation()\" href=\"")
@@ -372,10 +418,27 @@ public final class WebManagerApplication {
                         .append("\">Details</a>");
             }
             html.append("</div></td>");
+            html.append(historyButton(registration));
             html.append("</tr>");
         }
         html.append("</tbody></table>");
         return html.toString();
+    }
+
+    private String historyButton(ServerRegistration registration) {
+        String count;
+        try {
+            count = Long.toString(SendHistoryStore.forConfig(registration.configFile()).count());
+        } catch (IllegalStateException exception) {
+            count = "?";
+        }
+        return """
+                <td class="history-column">
+                  <button class="history-icon-button" type="button" title="Send history" aria-label="Send history (%s %s)"
+                          data-history-profile="%s" data-history-url="%s">%s<span data-history-badge>%s</span></button>
+                </td>
+                """.formatted(count, "1".equals(count) ? "attempt" : "attempts", escape(registration.profile()),
+                escape(link("/history", Map.of("profile", registration.profile()))), SendHistoryView.HISTORY_ICON, count);
     }
 
     record ServerRow(ServerRegistration registration, String email) {
@@ -1431,6 +1494,7 @@ public final class WebManagerApplication {
                     .import-card { border:1px solid var(--border); border-radius:16px; padding:16px; margin:14px 0; }
                     .file-loader { display:block; margin-bottom:12px; }
                     @media (max-width: 980px) { .layout { grid-template-columns:1fr; padding:16px; height:auto; min-height:0; } .layout .panel { min-height:420px; max-height:calc(100vh - 32px); } .hero { padding:28px 20px; display:block; } .hero-actions { margin-top:18px; } label { grid-template-columns:1fr; } label small { grid-column:1; } }
+                    %s
                   </style>
                 </head>
                 <body>
@@ -1471,7 +1535,7 @@ public final class WebManagerApplication {
                     }
                   });
                 </script>
-                """.formatted(escape(title));
+                """.formatted(escape(title), SendHistoryView.STYLES);
     }
 
     private String hero() {
@@ -1520,7 +1584,7 @@ public final class WebManagerApplication {
         return URLEncoder.encode(value == null ? "" : value, StandardCharsets.UTF_8);
     }
 
-    private static String escape(String value) {
+    static String escape(String value) {
         return (value == null ? "" : value)
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")

@@ -6,13 +6,16 @@ Définir le contrat public MCP de la v1 et les outils que les clients IA peuvent
 
 ## Décisions retenues
 
-La v1 expose sept tools:
+La version 1.1.0 expose les outils suivants :
 
 - `sendEmail`
+- `listSendAttempts`
 - `listMailboxes`
 - `searchMessages`
 - `getMessage`
 - `getAttachment`
+- `getAttachmentInfo`
+- `saveAttachment`
 - `moveMessage`
 - `deleteMessage`
 
@@ -26,6 +29,8 @@ Les schemas MCP doivent rester compatibles avec Codex, Claude Desktop et les cli
 ## Comportement attendu
 
 `sendEmail` envoie un message.
+
+`listSendAttempts` consulte uniquement le [journal local des tentatives d’envoi](140-historique-envoi.md) du profil courant. Il ne lit pas le dossier « Envoyés » et ne peut pas purger le journal.
 
 `listMailboxes` liste les dossiers disponibles.
 

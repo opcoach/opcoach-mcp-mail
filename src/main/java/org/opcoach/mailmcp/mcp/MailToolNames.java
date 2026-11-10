@@ -5,6 +5,7 @@ import java.util.List;
 public final class MailToolNames {
 
     public static final String SEND_EMAIL = "sendEmail";
+    public static final String LIST_SEND_ATTEMPTS = "listSendAttempts";
     public static final String LIST_MAILBOXES = "listMailboxes";
     public static final String SEARCH_MESSAGES = "searchMessages";
     public static final String GET_MESSAGE = "getMessage";
@@ -16,6 +17,7 @@ public final class MailToolNames {
 
     public static final List<String> ALL = List.of(
             SEND_EMAIL,
+            LIST_SEND_ATTEMPTS,
             LIST_MAILBOXES,
             SEARCH_MESSAGES,
             GET_MESSAGE,

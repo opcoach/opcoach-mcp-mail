@@ -16,6 +16,11 @@ public final class UnavailableMailToolService implements MailToolService {
     }
 
     @Override
+    public Object listSendAttempts(Map<String, Object> arguments) {
+        throw unavailable();
+    }
+
+    @Override
     public Object listMailboxes(Map<String, Object> arguments) {
         throw unavailable();
     }

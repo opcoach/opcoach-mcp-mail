@@ -59,10 +59,27 @@ class MailToolRegistryTest {
         assertEquals("string", beforeUid.get("type"));
     }
 
+    @Test
+    void sendHistoryIsReadOnlyAndCannotSelectAnotherProfile() {
+        var registry = new MailToolRegistry(new StubMailToolService(), McpJsonDefaults.getMapper());
+        McpSchema.Tool tool = registry.toolSpecifications().stream().map(McpServerFeatures.SyncToolSpecification::tool)
+                .filter(candidate -> candidate.name().equals(MailToolNames.LIST_SEND_ATTEMPTS)).findFirst().orElseThrow();
+        assertEquals(Boolean.TRUE, tool.annotations().readOnlyHint());
+        assertEquals(Boolean.FALSE, tool.annotations().openWorldHint());
+        assertEquals(false, tool.inputSchema().get("additionalProperties"));
+        assertEquals(java.util.Set.of("since", "until", "status", "limit", "cursor"),
+                ((Map<?, ?>) tool.inputSchema().get("properties")).keySet());
+    }
+
     private static final class StubMailToolService implements MailToolService {
 
         @Override
         public Object sendEmail(Map<String, Object> arguments) {
+            return ok();
+        }
+
+        @Override
+        public Object listSendAttempts(Map<String, Object> arguments) {
             return ok();
         }
 

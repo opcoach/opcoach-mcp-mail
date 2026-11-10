@@ -22,6 +22,8 @@ public final class MailToolRegistry {
     public List<McpServerFeatures.SyncToolSpecification> toolSpecifications() {
         return List.of(
                 tool(MailToolNames.SEND_EMAIL, "Sends a MIME email through SMTP.", McpToolSchemas.sendEmail(), mailToolService::sendEmail),
+                tool(MailToolNames.LIST_SEND_ATTEMPTS, "Reads local send attempts for this profile, newest first.",
+                        McpToolSchemas.listSendAttempts(), mailToolService::listSendAttempts),
                 tool(MailToolNames.LIST_MAILBOXES, "Lists available IMAP folders.", McpToolSchemas.listMailboxes(), mailToolService::listMailboxes),
                 tool(MailToolNames.SEARCH_MESSAGES, "Searches emails with text/date filters and a conservative limit.", McpToolSchemas.searchMessages(), mailToolService::searchMessages),
                 tool(MailToolNames.GET_MESSAGE, "Reads a specific message by IMAP UID.", McpToolSchemas.getMessage(), mailToolService::getMessage),
@@ -39,12 +41,13 @@ public final class MailToolRegistry {
             Map<String, Object> inputSchema,
             Function<Map<String, Object>, Object> handler
     ) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, inputSchema)
-                .description(description)
-                .build();
+        var builder = McpSchema.Tool.builder(name, inputSchema).description(description);
+        if (MailToolNames.LIST_SEND_ATTEMPTS.equals(name)) {
+            builder.annotations(McpSchema.ToolAnnotations.builder().readOnlyHint(true).openWorldHint(false).build());
+        }
 
         return McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
+                .tool(builder.build())
                 .callHandler((_, request) -> callTool(name, handler, request.arguments()))
                 .build();
     }
