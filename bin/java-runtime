@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-MAIL_MCP_REQUIRED_JAVA="${MAIL_MCP_REQUIRED_JAVA:-24}"
+MAIL_MCP_REQUIRED_JAVA="${MAIL_MCP_REQUIRED_JAVA:-25}"
 
 mail_mcp_java_major() {
   local java_bin="$1"

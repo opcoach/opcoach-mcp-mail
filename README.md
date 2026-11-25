@@ -1,7 +1,7 @@
 # opcoach-mcp-mail
 
 [![Security: local-first](https://img.shields.io/badge/security-local--first-2ea44f)](#security)
-[![Java: 24+](https://img.shields.io/badge/java-24%2B-007396)](#requirements)
+[![Java: 25+](https://img.shields.io/badge/java-25%2B-007396)](#requirements)
 [![Build: Maven Wrapper](https://img.shields.io/badge/build-Maven%20Wrapper-c71a36)](#local-build)
 
 Local-first MCP server for accessing a generic IMAP/SMTP mailbox from Codex, Claude Code Pro, Claude Desktop, or any MCP-compatible client.
@@ -14,16 +14,16 @@ The server does not depend on Gmail, Microsoft 365, or any proprietary OAuth flo
 
 - An email account compatible with IMAP and SMTP
 - An app password if your provider requires one
-- Java JDK 24 or newer
+- Java JDK 25 or newer; use patched Eclipse Temurin 25.0.5.1+2 or a newer security-fixed build
 
 Maven is not required: the repository includes the Maven Wrapper.
 
 ## Install Java On Windows
 
-If `java -version` fails, install Eclipse Temurin JDK 24 with the Windows x64 MSI installer:
+If `java -version` fails, install Eclipse Temurin JDK 25 with the Windows x64 MSI installer:
 
 ```text
-https://api.adoptium.net/v3/installer/latest/24/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk
+https://api.adoptium.net/v3/installer/latest/25/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk
 ```
 
 Install the JDK, not only the JRE. After installation, close and reopen the terminal, then check:
@@ -33,7 +33,7 @@ java -version
 javac -version
 ```
 
-Both commands should report version 24 or newer.
+Both commands should report version 25 or newer.
 
 ### TLS Certificate Trust On Windows
 
