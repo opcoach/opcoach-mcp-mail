@@ -25,6 +25,12 @@ public final class McpToolSchemas {
                         entry("to", array("Primary recipients.", string("Email address."))),
                         entry("cc", array("Carbon-copy recipients.", string("Email address."))),
                         entry("bcc", array("Blind carbon-copy recipients.", string("Email address."))),
+                        entry("sendingIdentity", object(props(
+                                entry("address", string("Exact configured profile sender.")),
+                                entry("displayName", string("Approved UTF-8 sender display name.")),
+                                entry("replyTo", string("Verified reply channel; defaults to the sending address.")),
+                                entry("language", string("Effective BCP 47 communication language."))), List.of("address", "displayName", "language"))),
+                        entry("idempotencyKey", string("Stable approved message key; required with sendingIdentity. Never regenerate it on retry.")),
                         entry("subject", string("Message subject.")),
                         entry("textBody", string("Plain-text message body.")),
                         entry("htmlBody", string("HTML message body.")),
@@ -32,6 +38,10 @@ public final class McpToolSchemas {
                 ),
                 List.of("to", "subject")
         );
+    }
+
+    public static Map<String, Object> getSendReceipt() {
+        return object(props(entry("idempotencyKey", string("Exact stable message key."))), List.of("idempotencyKey"));
     }
 
     public static Map<String, Object> listMailboxes() {

@@ -22,6 +22,7 @@ public final class MailToolRegistry {
     public List<McpServerFeatures.SyncToolSpecification> toolSpecifications() {
         return List.of(
                 tool(MailToolNames.SEND_EMAIL, "Sends a MIME email through SMTP.", McpToolSchemas.sendEmail(), mailToolService::sendEmail),
+                tool(MailToolNames.GET_SEND_RECEIPT, "Reads one profile-scoped idempotent submission receipt. SMTP acceptance does not confirm delivery.", McpToolSchemas.getSendReceipt(), mailToolService::getSendReceipt),
                 tool(MailToolNames.LIST_SEND_ATTEMPTS, "Reads local send attempts for this profile, newest first.",
                         McpToolSchemas.listSendAttempts(), mailToolService::listSendAttempts),
                 tool(MailToolNames.LIST_MAILBOXES, "Lists available IMAP folders.", McpToolSchemas.listMailboxes(), mailToolService::listMailboxes),

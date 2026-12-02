@@ -51,9 +51,15 @@ public final class JakartaMailSender {
 
     private MimeMessage buildMessage(Session session, SendEmailCommand command) throws MessagingException, UnsupportedEncodingException {
         MimeMessage message = new MimeMessage(session);
-        message.setFrom(new InternetAddress(configuration.fromAddress(), configuration.fromName(), "UTF-8"));
-        if (!configuration.replyToAddress().isBlank()) {
-            message.setReplyTo(InternetAddress.parse(configuration.replyToAddress(), false));
+        var identity = command.sendingIdentity();
+        if (identity != null) {
+            requireIdentity(command);
+            message.setFrom(new InternetAddress(identity.address(), identity.displayName(), "UTF-8"));
+            message.setReplyTo(new Address[]{new InternetAddress(identity.replyTo())});
+            message.setHeader("Content-Language", identity.language());
+        } else {
+            message.setFrom(new InternetAddress(configuration.fromAddress(), configuration.fromName(), "UTF-8"));
+            if (!configuration.replyToAddress().isBlank()) message.setReplyTo(InternetAddress.parse(configuration.replyToAddress(), false));
         }
         addRecipients(message, Message.RecipientType.TO, command.to());
         addRecipients(message, Message.RecipientType.CC, command.cc());
@@ -62,7 +68,30 @@ public final class JakartaMailSender {
         message.setSentDate(Date.from(Instant.now()));
         setMessageContent(message, command);
         message.saveChanges();
+        if (!command.idempotencyKey().isEmpty()) message.setHeader("Message-ID", stableMessageId(command.idempotencyKey()));
         return message;
+    }
+
+    private String stableMessageId(String key) {
+        try {
+            byte[] bytes = (configuration.profile() + "\n" + key).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            return "<" + java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)) + "@mail.brainmotor.invalid>";
+        } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+
+    /** Rejects forged sender/header fields before recording or connecting to SMTP. */
+    void requireIdentity(SendEmailCommand command) {
+        if (command.sendingIdentity() == null) return;
+        if (!org.opcoach.mailmcp.config.SendingIdentityAddress.normalize(configuration.fromAddress()).equals(command.sendingIdentity().address()))
+            throw new IllegalArgumentException("Sender is not authorized by this profile.");
+        TrustedSendingIdentity.line(command.subject(), 998);
+        for (String recipient : command.allRecipients()) {
+            org.opcoach.mailmcp.config.SendingIdentityAddress.normalize(recipient);
+        }
+        for (var attachment : command.attachments()) {
+            TrustedSendingIdentity.line(attachment.filename(), 255);
+            TrustedSendingIdentity.line(attachment.contentType(), 160);
+        }
     }
 
     private void sendMessage(Session session, MimeMessage message, Runnable accepted) {

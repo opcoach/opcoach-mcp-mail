@@ -37,12 +37,13 @@ The project is intentionally focused: provide a local-first MCP bridge for gener
 
 All future changes must preserve the privacy limits: no secrets in logs, bounded reads, no unbounded mailbox scans, and no automatic attachment retrieval.
 
-## 1.1.0 — Accepted — Progress 1/2 (50%)
+## 1.1.0 — Accepted — Progress 2/3 (67%)
 
 | Issue | Title | Status |
 |---|---|---|
 | [#4](https://github.com/opcoach/opcoach-mcp-mail/issues/4) | [Build] Require patched Java 25 LTS for builds and launchers | Open — Java 25 migration accepted on 2026-11-25 |
 | [#5](https://github.com/opcoach/opcoach-mcp-mail/issues/5) | ~~[Mail readiness] Expose scoped non-content inventory and authenticated sending probes~~ | Closed — implemented and verified locally; 78 tests passed |
+| [#6](https://github.com/opcoach/opcoach-mcp-mail/issues/6) | ~~[Mail delivery] Preserve trusted identity and reconcile idempotent submissions~~ | Closed — implemented locally; full clean verification: 85 tests passed |
 
 ## Unscheduled
 

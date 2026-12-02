@@ -16,6 +16,11 @@ public final class SendEmailCommandParser {
     }
 
     public SendEmailCommand parse(Map<String, Object> arguments) {
+        if (arguments.containsKey("sendingIdentity") || arguments.containsKey("idempotencyKey")) {
+            if (!java.util.Set.of("to", "cc", "bcc", "subject", "textBody", "htmlBody", "attachments", "sendingIdentity", "idempotencyKey").containsAll(arguments.keySet())
+                    || !(arguments.get("idempotencyKey") instanceof String)
+                    || java.util.List.of("subject", "textBody", "htmlBody").stream().anyMatch(key -> arguments.containsKey(key) && !(arguments.get(key) instanceof String))) throw new IllegalArgumentException("Invalid trusted send request.");
+        }
         return new SendEmailCommand(
                 addresses(arguments.get("to")),
                 addresses(arguments.get("cc")),
@@ -23,7 +28,9 @@ public final class SendEmailCommandParser {
                 string(arguments, "subject"),
                 string(arguments, "textBody"),
                 string(arguments, "htmlBody"),
-                attachments(arguments.get("attachments"))
+                attachments(arguments.get("attachments")),
+                TrustedSendingIdentity.parse(arguments.get("sendingIdentity")),
+                string(arguments, "idempotencyKey")
         );
     }
 

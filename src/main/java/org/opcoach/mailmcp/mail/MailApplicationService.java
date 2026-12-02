@@ -51,6 +51,19 @@ public final class MailApplicationService implements MailToolService {
             auditSend(AuditEvent.failure(MailToolNames.SEND_EMAIL, configuration.sentMailbox()));
             throw exception;
         }
+        sender.requireIdentity(command);
+        if (!command.idempotencyKey().isEmpty()) return new SendReceiptStore(configuration.configPath()).submit(command,
+                accepted -> submit(command, accepted));
+        return submit(command, ignored -> { });
+    }
+
+    @Override public Object getSendReceipt(Map<String, Object> arguments) {
+        if (!arguments.keySet().equals(java.util.Set.of("idempotencyKey")) || !(arguments.get("idempotencyKey") instanceof String key))
+            throw new IllegalArgumentException("Invalid receipt query.");
+        return new SendReceiptStore(configuration.configPath()).get(key);
+    }
+
+    private SendEmailResult submit(SendEmailCommand command, java.util.function.Consumer<String> accepted) {
         SendAttempt attempt;
         try {
             attempt = sendHistory.begin(command.to(), command.subject());
@@ -59,9 +72,11 @@ public final class MailApplicationService implements MailToolService {
         }
         SendEmailResult result;
         try {
-            result = sender.send(command, messageId -> finishAttempt(attempt.outcome(
-                    SendAttempt.Status.ACCEPTED, "Accepted by SMTP; delivery is not verified.", null,
-                    SendAttempt.CopyStatus.UNKNOWN, messageId)));
+            result = sender.send(command, messageId -> {
+                accepted.accept(messageId);
+                finishAttempt(attempt.outcome(SendAttempt.Status.ACCEPTED, "Accepted by SMTP; delivery is not verified.", null,
+                        SendAttempt.CopyStatus.UNKNOWN, messageId));
+            });
         } catch (SmtpSendException exception) {
             finishAttempt(attempt.outcome(exception.status(), exception.getMessage(), exception.smtpCode(),
                     SendAttempt.CopyStatus.NOT_ATTEMPTED, null));

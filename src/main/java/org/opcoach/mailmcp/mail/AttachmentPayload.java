@@ -9,10 +9,10 @@ public record AttachmentPayload(String filename, String contentType, byte[] cont
         if (contentType == null || contentType.isBlank()) {
             contentType = "application/octet-stream";
         }
-        if (content == null) {
-            content = new byte[0];
-        }
+        content = content == null ? new byte[0] : content.clone();
     }
+
+    @Override public byte[] content() { return content.clone(); }
 
     public int size() {
         return content.length;

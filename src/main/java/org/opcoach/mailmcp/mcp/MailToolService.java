@@ -6,6 +6,9 @@ public interface MailToolService {
 
     Object sendEmail(Map<String, Object> arguments);
 
+    /** Optional exact-key query; older service implementations remain source/binary compatible. */
+    default Object getSendReceipt(Map<String, Object> arguments) { throw new UnsupportedOperationException("Submission receipts unavailable."); }
+
     Object listSendAttempts(Map<String, Object> arguments);
 
     Object listMailboxes(Map<String, Object> arguments);
