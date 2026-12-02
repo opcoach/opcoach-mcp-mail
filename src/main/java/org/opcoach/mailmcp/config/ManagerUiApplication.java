@@ -5,6 +5,7 @@ import org.opcoach.mailmcp.mail.MailboxInfo;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
@@ -106,6 +107,7 @@ public final class ManagerUiApplication {
     private JTextField displayNameField;
     private JTextField portField;
     private JTextField imapHostField;
+    private JCheckBox receivingField;
     private JTextField imapPortField;
     private JComboBox<ConnectionSecurity> imapSecurityField;
     private JTextField smtpHostField;
@@ -305,6 +307,7 @@ public final class ManagerUiApplication {
         profileField = styledTextField();
         displayNameField = styledTextField();
         portField = styledTextField();
+        receivingField = new JCheckBox("Enable receiving (IMAP)", true);
         imapHostField = styledTextField();
         imapPortField = styledTextField("993");
         imapSecurityField = styledCombo();
@@ -327,6 +330,7 @@ public final class ManagerUiApplication {
         row = addField(fields, c, row, "Profile ID", profileField, "Used by scripts and local credentials.");
         row = addField(fields, c, row, "Local MCP port", portField, "Usually 8095, 8096, 8097...");
         row = addGroupTitle(fields, c, row, "Incoming mail");
+        row = addField(fields, c, row, "Receiving", receivingField, "Disable for an SMTP-only profile.");
         row = addField(fields, c, row, "IMAP host", imapHostField, "Example: imap.example.com");
         row = addField(fields, c, row, "IMAP port", imapPortField, "993 for SSL/TLS.");
         row = addField(fields, c, row, "IMAP security", imapSecurityField, "");
@@ -430,6 +434,7 @@ public final class ManagerUiApplication {
         profileField.setText("default");
         displayNameField.setText("");
         portField.setText(Integer.toString(firstFreePort(8095)));
+        receivingField.setSelected(true);
         imapHostField.setText("imap.example.com");
         imapPortField.setText("993");
         imapSecurityField.setSelectedItem(ConnectionSecurity.SSL_TLS);
@@ -461,9 +466,10 @@ public final class ManagerUiApplication {
         if (Files.exists(registration.configFile())) {
             try {
                 MailConfiguration configuration = new ConfigurationLoader(registration.configFile()).load(registration.profile());
-                imapHostField.setText(configuration.imap().host());
-                imapPortField.setText(Integer.toString(configuration.imap().port()));
-                imapSecurityField.setSelectedItem(configuration.imap().security());
+                receivingField.setSelected(configuration.receivingEnabled());
+                imapHostField.setText(configuration.imap() == null ? "" : configuration.imap().host());
+                imapPortField.setText(Integer.toString(configuration.imap() == null ? 993 : configuration.imap().port()));
+                imapSecurityField.setSelectedItem(configuration.imap() == null ? ConnectionSecurity.SSL_TLS : configuration.imap().security());
                 smtpHostField.setText(configuration.smtp().host());
                 smtpPortField.setText(Integer.toString(configuration.smtp().port()));
                 smtpSecurityField.setSelectedItem(configuration.smtp().security());
@@ -500,7 +506,7 @@ public final class ManagerUiApplication {
         ConfigurationDraft draft = new ConfigurationDraft(
                 profile,
                 imapHostField.getText().trim(),
-                parsePort(imapPortField.getText(), "IMAP port"),
+                receivingField.isSelected() ? parsePort(imapPortField.getText(), "IMAP port") : 993,
                 (ConnectionSecurity) imapSecurityField.getSelectedItem(),
                 smtpHostField.getText().trim(),
                 parsePort(smtpPortField.getText(), "SMTP port"),
@@ -511,7 +517,7 @@ public final class ManagerUiApplication {
                 replyToAddressField.getText().trim(),
                 incomingMailboxesField.getText().trim(),
                 sentMailboxField.getText().trim(),
-                trashMailboxField.getText().trim()
+                trashMailboxField.getText().trim(), receivingField.isSelected()
         );
         new ConfigurationWriter(registration.configFile()).write(draft);
         char[] password = passwordField.getPassword();
@@ -838,6 +844,7 @@ public final class ManagerUiApplication {
             );
         }
         MailConfiguration configuration = new ConfigurationLoader(registration.configFile()).load(registration.profile());
+        if (!configuration.receivingEnabled()) return HealthStatus.notChecked();
         String password;
         try {
             password = passwordOverride == null || passwordOverride.isBlank()

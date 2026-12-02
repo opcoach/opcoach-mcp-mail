@@ -19,8 +19,14 @@ public record MailConfiguration(
         String trashMailbox,
         MailLimits limits,
         Path configPath,
-        Path auditPath
+        Path auditPath,
+        boolean receivingEnabled
 ) {
+    /** Preserves the existing full-mail constructor; receiving remains enabled by default. */
+    public MailConfiguration(String profile, MailEndpoint imap, MailEndpoint smtp, String username, String fromAddress, String fromName, String replyToAddress, List<String> incomingMailboxes, String sentMailbox, String trashMailbox, MailLimits limits, Path configPath, Path auditPath) {
+        this(profile, imap, smtp, username, fromAddress, fromName, replyToAddress, incomingMailboxes, sentMailbox, trashMailbox, limits, configPath, auditPath, true);
+    }
+
 
     public static final String DEFAULT_INCOMING_MAILBOX = "INBOX";
 
@@ -28,10 +34,12 @@ public record MailConfiguration(
         require(profile, "profile");
         require(username, "username");
         require(fromAddress, "from.address");
-        incomingMailboxes = normalizeMailboxes(incomingMailboxes);
-        require(sentMailbox, "sent.mailbox");
-        require(trashMailbox, "trash.mailbox");
-        if (imap == null) {
+        incomingMailboxes = receivingEnabled ? normalizeMailboxes(incomingMailboxes) : incomingMailboxes == null ? List.of() : List.copyOf(incomingMailboxes);
+        if (receivingEnabled) require(sentMailbox, "sent.mailbox");
+        else if (sentMailbox == null) sentMailbox = "";
+        if (receivingEnabled) require(trashMailbox, "trash.mailbox");
+        else if (trashMailbox == null) trashMailbox = "";
+        if (receivingEnabled && imap == null) {
             throw new ConfigurationException("Missing IMAP configuration.");
         }
         if (smtp == null) {
@@ -46,6 +54,7 @@ public record MailConfiguration(
     }
 
     public String defaultIncomingMailbox() {
+        if (!receivingEnabled) throw new ConfigurationException("Receiving is not configured for this sending-only profile.");
         return incomingMailboxes.getFirst();
     }
 

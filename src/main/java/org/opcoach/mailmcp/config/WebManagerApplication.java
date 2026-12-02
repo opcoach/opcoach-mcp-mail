@@ -67,6 +67,9 @@ public final class WebManagerApplication {
     private final String token = runtimeFiles.bookmarkToken().orElseGet(WebManagerApplication::newToken);
     private volatile SecretStore secretStore;
     private char[] vaultPassword;
+    private final SendingIdentityService sendingIdentities = new SendingIdentityService(registry, () -> secretStore,
+            mcpServerManager::sendingView,
+            new org.opcoach.mailmcp.mail.SmtpReadinessProbe());
 
     private WebManagerApplication() {
         this(startupVaultPassword());
@@ -160,6 +163,9 @@ public final class WebManagerApplication {
 
     private void start(int port, boolean openBrowser, boolean startRegistered) throws IOException, InterruptedException {
         HttpServer server = HttpServer.create(new InetSocketAddress(LOCAL_HOST, port), 0);
+        var httpWorkers = Executors.newVirtualThreadPerTaskExecutor();
+        server.setExecutor(httpWorkers);
+        server.createContext(SendingIdentityHttpHandler.PATH, new SendingIdentityHttpHandler(sendingIdentities, () -> token));
         server.createContext("/", this::handle);
         server.start();
         long pid = ProcessHandle.current().pid();
@@ -167,6 +173,7 @@ public final class WebManagerApplication {
             mcpServerManager.close();
             runtimeFiles.deleteIfOwnedBy(pid);
             healthExecutor.shutdownNow();
+            sendingIdentities.close(); httpWorkers.shutdownNow();
             clearVaultPassword();
             server.stop(0);
         }, "opcoach-mcp-mail-web-manager-stop"));
@@ -568,10 +575,12 @@ public final class WebManagerApplication {
 
         html.append("<div class=\"config-section\" data-panel=\"incoming\">");
         html.append("<h3>Incoming mail</h3>");
-        html.append(input("IMAP host", "imapHost", profile.imapHost(), "Example: imap.example.com", true));
-        html.append(input("IMAP port", "imapPort", Integer.toString(profile.imapPort()), "993 for SSL/TLS.", true));
+        html.append("<input type=\"hidden\" name=\"receivingEnabled\" value=\"false\"><label><input type=\"checkbox\" name=\"receivingEnabled\" value=\"true\" onchange=\"for (const name of ['imapHost','imapPort','incomingMailboxes','sentMailbox','trashMailbox']) this.form.elements[name].required=this.checked\" "
+                + (profile.receivingEnabled() ? "checked" : "") + "> Enable receiving (IMAP)</label>");
+        html.append(input("IMAP host", "imapHost", profile.imapHost(), "Example: imap.example.com", profile.receivingEnabled()));
+        html.append(input("IMAP port", "imapPort", Integer.toString(profile.imapPort()), "993 for SSL/TLS.", profile.receivingEnabled()));
         html.append(select("IMAP security", "imapSecurity", profile.imapSecurity()));
-        html.append(input("Incoming folders", "incomingMailboxes", profile.incomingMailboxes(), "Comma-separated IMAP folders read by default.", true));
+        html.append(input("Incoming folders", "incomingMailboxes", profile.incomingMailboxes(), "Comma-separated IMAP folders read by default.", profile.receivingEnabled()));
         html.append("</div>");
 
         html.append("<div class=\"config-section\" data-panel=\"outgoing\">");
@@ -587,8 +596,8 @@ public final class WebManagerApplication {
         html.append(input("Sender address", "fromAddress", profile.fromAddress(), "", true));
         html.append(input("Sender name", "fromName", profile.fromName(), "", false));
         html.append(input("Reply-To address", "replyToAddress", profile.replyToAddress(), "Optional.", false));
-        html.append(input("Sent folder", "sentMailbox", profile.sentMailbox(), "", true));
-        html.append(input("Trash folder", "trashMailbox", profile.trashMailbox(), "", true));
+        html.append(input("Sent folder", "sentMailbox", profile.sentMailbox(), "", profile.receivingEnabled()));
+        html.append(input("Trash folder", "trashMailbox", profile.trashMailbox(), "", profile.receivingEnabled()));
         html.append(passwordInput("Mailbox password", "password", "Leave empty to keep the stored password."));
         html.append("</div>");
         html.append("</div>");
@@ -625,11 +634,12 @@ public final class WebManagerApplication {
                 values.get("displayName")
         );
         validatePortAvailability(registration);
+        boolean receiving = ConfigurationLoader.receivingEnabled(values.getOrDefault("receivingEnabled", "true"));
         ConfigurationDraft draft = new ConfigurationDraft(
                 profile,
-                required(values, "imapHost"),
-                parsePort(required(values, "imapPort"), "IMAP port"),
-                ConnectionSecurity.parse(required(values, "imapSecurity"), "imap.security"),
+                receiving ? required(values, "imapHost") : values.getOrDefault("imapHost", ""),
+                receiving ? parsePort(required(values, "imapPort"), "IMAP port") : 993,
+                receiving ? ConnectionSecurity.parse(required(values, "imapSecurity"), "imap.security") : ConnectionSecurity.SSL_TLS,
                 required(values, "smtpHost"),
                 parsePort(required(values, "smtpPort"), "SMTP port"),
                 ConnectionSecurity.parse(required(values, "smtpSecurity"), "smtp.security"),
@@ -638,8 +648,8 @@ public final class WebManagerApplication {
                 values.getOrDefault("fromName", "").trim(),
                 values.getOrDefault("replyToAddress", "").trim(),
                 values.getOrDefault("incomingMailboxes", MailConfiguration.DEFAULT_INCOMING_MAILBOX).trim(),
-                required(values, "sentMailbox"),
-                required(values, "trashMailbox")
+                receiving ? required(values, "sentMailbox") : values.getOrDefault("sentMailbox", ""),
+                receiving ? required(values, "trashMailbox") : values.getOrDefault("trashMailbox", ""), receiving
         );
         new ConfigurationWriter(registration.configFile()).write(draft);
         registry.write(registration);
@@ -860,6 +870,7 @@ public final class WebManagerApplication {
             html.append(exists ? "<small>Already configured locally; unchecked by default.</small>" : "<small>New local profile; checked by default.</small>");
             html.append("</label>");
             html.append(hidden(index, "profile", snapshot.profile()));
+            html.append(hidden(index, "receivingEnabled", Boolean.toString(snapshot.receivingEnabled())));
             html.append(hidden(index, "imapHost", snapshot.imapHost()));
             html.append(hidden(index, "imapPort", Integer.toString(snapshot.imapPort())));
             html.append(hidden(index, "imapSecurity", snapshot.imapSecurity().propertyValue()));
@@ -914,10 +925,11 @@ public final class WebManagerApplication {
 
     private ProfileSnapshot snapshotFromImportForm(Map<String, String> values, int index) {
         String prefix = "profile." + index + ".";
+        boolean receiving = ConfigurationLoader.receivingEnabled(values.getOrDefault(prefix + "receivingEnabled", "true"));
         return new ProfileSnapshot(
                 required(values, prefix + "profile"),
                 parsePort(required(values, prefix + "mcpPort"), "MCP port"),
-                required(values, prefix + "imapHost"),
+                receiving ? required(values, prefix + "imapHost") : values.getOrDefault(prefix + "imapHost", ""),
                 parsePort(required(values, prefix + "imapPort"), "IMAP port"),
                 ConnectionSecurity.parse(required(values, prefix + "imapSecurity"), "imap.security"),
                 required(values, prefix + "smtpHost"),
@@ -928,9 +940,9 @@ public final class WebManagerApplication {
                 values.getOrDefault(prefix + "fromName", ""),
                 values.getOrDefault(prefix + "replyToAddress", ""),
                 values.getOrDefault(prefix + "incomingMailboxes", MailConfiguration.DEFAULT_INCOMING_MAILBOX),
-                required(values, prefix + "sentMailbox"),
-                required(values, prefix + "trashMailbox"),
-                values.getOrDefault(prefix + "displayName", "")
+                receiving ? required(values, prefix + "sentMailbox") : values.getOrDefault(prefix + "sentMailbox", ""),
+                receiving ? required(values, prefix + "trashMailbox") : values.getOrDefault(prefix + "trashMailbox", ""),
+                values.getOrDefault(prefix + "displayName", ""), receiving
         );
     }
 
@@ -1055,6 +1067,7 @@ public final class WebManagerApplication {
             );
         }
         MailConfiguration configuration = new ConfigurationLoader(registration.configFile()).load(registration.profile());
+        if (!configuration.receivingEnabled()) return HealthStatus.notChecked();
         String password;
         try {
             password = secretStore.readPassword(configuration.profile()).orElse("");
@@ -1690,7 +1703,7 @@ public final class WebManagerApplication {
             String sentMailbox,
             String trashMailbox,
             boolean registered,
-            boolean running
+            boolean running, boolean receivingEnabled
     ) {
 
         static ProfileForm defaults(String profile, int port, String displayName) {
@@ -1714,7 +1727,7 @@ public final class WebManagerApplication {
                     "INBOX.Sent",
                     "INBOX.Trash",
                     false,
-                    false
+                    false, true
             );
         }
 
@@ -1724,9 +1737,9 @@ public final class WebManagerApplication {
                     registration.profile(),
                     registration.displayName(),
                     registration.port(),
-                    configuration.imap().host(),
-                    configuration.imap().port(),
-                    configuration.imap().security(),
+                    configuration.imap() == null ? "" : configuration.imap().host(),
+                    configuration.imap() == null ? 993 : configuration.imap().port(),
+                    configuration.imap() == null ? ConnectionSecurity.SSL_TLS : configuration.imap().security(),
                     configuration.smtp().host(),
                     configuration.smtp().port(),
                     configuration.smtp().security(),
@@ -1738,7 +1751,7 @@ public final class WebManagerApplication {
                     configuration.sentMailbox(),
                     configuration.trashMailbox(),
                     true,
-                    running
+                    running, configuration.receivingEnabled()
             );
         }
 

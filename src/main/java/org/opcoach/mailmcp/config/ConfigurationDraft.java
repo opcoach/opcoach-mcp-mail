@@ -14,22 +14,32 @@ public record ConfigurationDraft(
         String replyToAddress,
         String incomingMailboxes,
         String sentMailbox,
-        String trashMailbox
+        String trashMailbox,
+        boolean receivingEnabled
 ) {
+    /** Preserves the existing full-mail constructor; receiving remains enabled by default. */
+    public ConfigurationDraft(String profile, String imapHost, int imapPort, ConnectionSecurity imapSecurity, String smtpHost, int smtpPort, ConnectionSecurity smtpSecurity, String username, String fromAddress, String fromName, String replyToAddress, String incomingMailboxes, String sentMailbox, String trashMailbox) {
+        this(profile, imapHost, imapPort, imapSecurity, smtpHost, smtpPort, smtpSecurity, username, fromAddress, fromName, replyToAddress, incomingMailboxes, sentMailbox, trashMailbox, true);
+    }
+
 
     public ConfigurationDraft {
         require(profile, "profile");
-        require(imapHost, "imap.host");
+        if (receivingEnabled) require(imapHost, "imap.host");
+        else if (imapHost == null) imapHost = "";
         require(smtpHost, "smtp.host");
         require(username, "username");
         require(fromAddress, "from.address");
-        if (incomingMailboxes == null || incomingMailboxes.isBlank()) {
+        if (receivingEnabled && (incomingMailboxes == null || incomingMailboxes.isBlank())) {
             incomingMailboxes = MailConfiguration.DEFAULT_INCOMING_MAILBOX;
         }
-        MailConfiguration.parseMailboxes(incomingMailboxes, MailConfiguration.DEFAULT_INCOMING_MAILBOX, "incoming.mailboxes");
-        require(sentMailbox, "sent.mailbox");
-        require(trashMailbox, "trash.mailbox");
-        if (imapPort < 1 || imapPort > 65535) {
+        if (receivingEnabled) MailConfiguration.parseMailboxes(incomingMailboxes, MailConfiguration.DEFAULT_INCOMING_MAILBOX, "incoming.mailboxes");
+        else if (incomingMailboxes == null) incomingMailboxes = "";
+        if (receivingEnabled) require(sentMailbox, "sent.mailbox");
+        else if (sentMailbox == null) sentMailbox = "";
+        if (receivingEnabled) require(trashMailbox, "trash.mailbox");
+        else if (trashMailbox == null) trashMailbox = "";
+        if (receivingEnabled && (imapPort < 1 || imapPort > 65535)) {
             throw new ConfigurationException("Invalid IMAP port: " + imapPort);
         }
         if (smtpPort < 1 || smtpPort > 65535) {

@@ -20,6 +20,8 @@ public final class EmbeddedMcpServerManager implements AutoCloseable {
 
     private final McpHttpServerGroup serverGroup = new McpHttpServerGroup();
     private final Map<String, ServerRegistration> activeRegistrations = new LinkedHashMap<>();
+    private record SendingFrame(ServerRegistration registration, String revision, String generation) { }
+    private final Map<String, SendingFrame> sendingFrames = new java.util.concurrent.ConcurrentHashMap<>();
     private final long currentPid = ProcessHandle.current().pid();
 
     public synchronized boolean isRunning(ServerRegistration registration) {
@@ -43,16 +45,18 @@ public final class EmbeddedMcpServerManager implements AutoCloseable {
     }
 
     public synchronized long start(ServerRegistration registration, String transientPassword, String transientVaultPassword) {
-        MailToolService toolService = toolService(registration, transientPassword, transientVaultPassword);
+        Prepared prepared = toolService(registration, transientPassword, transientVaultPassword);
+        MailToolService toolService = prepared.service();
         stopExternalProcess(registration);
         try {
             serverGroup.startOrReplace(registration, toolService);
             activeRegistrations.put(registration.profile(), registration);
+            sendingFrames.put(registration.profile(), new SendingFrame(registration, prepared.revision(), java.util.UUID.randomUUID().toString()));
             writePidFiles();
             return currentPid;
         } catch (Exception exception) {
-            deleteActivePidFiles();
-            activeRegistrations.clear();
+            activeRegistrations.remove(registration.profile()); sendingFrames.remove(registration.profile());
+            deletePidFile(registration); writePidFiles();
             throw new ConfigurationException("Unable to start embedded MCP endpoint for profile " + registration.profile(), exception);
         }
     }
@@ -61,6 +65,7 @@ public final class EmbeddedMcpServerManager implements AutoCloseable {
         try {
             serverGroup.stop(registration.profile());
             activeRegistrations.remove(registration.profile());
+            sendingFrames.remove(registration.profile());
             stopExternalProcess(registration);
             deletePidFile(registration);
             writePidFiles();
@@ -74,9 +79,23 @@ public final class EmbeddedMcpServerManager implements AutoCloseable {
         serverGroup.close();
         deleteActivePidFiles();
         activeRegistrations.clear();
+        sendingFrames.clear();
     }
 
-    private MailToolService toolService(ServerRegistration registration, String transientPassword, String transientVaultPassword) {
+    /** Reads one immutable runtime proof without blocking on another profile's credential/start operation. */
+    public SendingIdentityService.RuntimeView sendingView(ServerRegistration registration) {
+        SendingFrame frame = sendingFrames.get(registration.profile());
+        if (frame == null || !registration.equals(frame.registration()) || !serverGroup.isRunning(registration.profile())) {
+            return new SendingIdentityService.RuntimeView(false, "", "");
+        }
+        return new SendingIdentityService.RuntimeView(true, frame.revision(), frame.generation());
+    }
+
+    /** Returns the loaded generation only for the exact manager-owned registration. */
+    public String sendingRevision(ServerRegistration registration) { return sendingView(registration).revision(); }
+    private record Prepared(MailToolService service, String revision) { }
+
+    private Prepared toolService(ServerRegistration registration, String transientPassword, String transientVaultPassword) {
         MailConfiguration configuration = new ConfigurationLoader(registration.configFile()).load(registration.profile());
         SecretStore secretStore = transientVaultPassword == null || transientVaultPassword.isBlank()
                 ? LocalSecretStore.system()
@@ -86,11 +105,11 @@ public final class EmbeddedMcpServerManager implements AutoCloseable {
             env.put(SecretResolver.passwordEnvName(registration.profile()), transientPassword);
         }
         ResolvedSecret secret = new SecretResolver(env, secretStore).resolve(configuration);
-        return new MailApplicationService(
+        return new Prepared(new MailApplicationService(
                 configuration,
                 secret.value(),
                 AuditLogger.file(configuration.auditPath())
-        );
+        ), SendingIdentityRevision.runtime(configuration, secret.value()));
     }
 
     private void writePidFiles() {

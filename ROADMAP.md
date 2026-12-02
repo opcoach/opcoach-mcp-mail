@@ -1,6 +1,6 @@
 # Roadmap
 
-Verified GitHub inventory: 2026-11-25. Java 25 migration and release 1.1.0 accepted by the owner. Every executable change requires an open issue under an accepted future release and its exact SemVer GitHub milestone and label.
+Verified GitHub inventory: 2026-12-02. Java 25 migration and release 1.1.0 accepted by the owner. The non-content sending-readiness dependency is allocated to this additive minor release for the accepted Platform 2.1.0 identity/mail lot. Every executable change requires an open issue under an accepted future release and its exact SemVer GitHub milestone and label.
 
 ## Product scope
 
@@ -15,7 +15,7 @@ The project is intentionally focused: provide a local-first MCP bridge for gener
 - Retrieve attachments only when explicitly requested.
 - Move messages between IMAP folders.
 - Delete messages by moving them to the configured trash folder.
-- Build and run locally with Java 24+ and the Maven Wrapper.
+- Build and run locally with patched Java 25 LTS and the Maven Wrapper.
 
 ### Planned Improvements
 
@@ -37,11 +37,12 @@ The project is intentionally focused: provide a local-first MCP bridge for gener
 
 All future changes must preserve the privacy limits: no secrets in logs, bounded reads, no unbounded mailbox scans, and no automatic attachment retrieval.
 
-## 1.1.0 — Accepted — Progress 0/1 (0%)
+## 1.1.0 — Accepted — Progress 1/2 (50%)
 
 | Issue | Title | Status |
 |---|---|---|
 | [#4](https://github.com/opcoach/opcoach-mcp-mail/issues/4) | [Build] Require patched Java 25 LTS for builds and launchers | Open — Java 25 migration accepted on 2026-11-25 |
+| [#5](https://github.com/opcoach/opcoach-mcp-mail/issues/5) | ~~[Mail readiness] Expose scoped non-content inventory and authenticated sending probes~~ | Closed — implemented and verified locally; 78 tests passed |
 
 ## Unscheduled
 

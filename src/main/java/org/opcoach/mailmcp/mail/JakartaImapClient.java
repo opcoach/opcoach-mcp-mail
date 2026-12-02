@@ -203,6 +203,7 @@ public final class JakartaImapClient {
     }
 
     private Store store() throws MessagingException {
+        if (!configuration.receivingEnabled()) throw new org.opcoach.mailmcp.config.ConfigurationException("Receiving is not configured for this sending-only profile.");
         if (cachedStore != null && cachedStore.isConnected()) {
             return cachedStore;
         }

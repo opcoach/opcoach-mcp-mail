@@ -34,7 +34,7 @@ public final class MailApplicationService implements MailToolService {
         this.configuration = configuration;
         this.sender = new JakartaMailSender(configuration, password);
         this.imapClient = new JakartaImapClient(configuration, password);
-        this.queryParser = new MailQueryParser(configuration.limits(), configuration.defaultIncomingMailbox());
+        this.queryParser = new MailQueryParser(configuration.limits(), configuration.receivingEnabled() ? configuration.defaultIncomingMailbox() : MailConfiguration.DEFAULT_INCOMING_MAILBOX);
         this.auditLogger = auditLogger;
         this.sendHistory = SendHistoryStore.forConfig(configuration.configPath());
     }
@@ -76,7 +76,7 @@ public final class MailApplicationService implements MailToolService {
         boolean copied = "saved".equals(result.sentCopyStatus());
         finishAttempt(attempt.outcome(SendAttempt.Status.ACCEPTED,
                 "Accepted by SMTP; delivery is not verified.",
-                null, copied ? SendAttempt.CopyStatus.SAVED : SendAttempt.CopyStatus.FAILED, result.messageId()));
+                null, copied ? SendAttempt.CopyStatus.SAVED : "not_configured".equals(result.sentCopyStatus()) ? SendAttempt.CopyStatus.NOT_ATTEMPTED : SendAttempt.CopyStatus.FAILED, result.messageId()));
         auditSend(AuditEvent.success(MailToolNames.SEND_EMAIL, configuration.sentMailbox(), result.messageId(), result.acceptedRecipients()));
         return result;
     }

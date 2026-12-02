@@ -541,3 +541,13 @@ Retention settings are maintained in `src/main/resources/logback.xml`.
 ## License
 
 MIT.
+
+## Non-content sending readiness
+
+The protected local manager exposes a versioned JSON inventory and readiness contract for integrators, described in [specification 10](specifications/10_Sending_Identity_Inventory_And_Readiness.md). `GET /api/v1/sending-identities` returns registered sender metadata without reading credentials or contacting mailboxes. `POST /api/v1/sending-identities/check` accepts exactly `profileId`, `address`, and `expectedRevision`. Both require the manager's existing private token; embedding adapters keep that token server-side.
+
+A successful check verifies the configured TLS policy, SMTP authentication, acceptance of the exact configured sender envelope, and the currently loaded manager-owned MCP runtime generation. The check sends MAIL FROM then RSET/QUIT, and never RCPT TO or DATA. It creates no message, outgoing-send attempt, recipient contact, folder change, or message read. A forwarding address alone is not sender authority; configure an alias as the profile's sender and verify it explicitly. Results contain bounded reason/stage codes and opaque fingerprints, expire after five minutes, and do not authorize a subsequent send or guarantee delivery.
+
+An explicitly sending-only profile uses `receiving.enabled=false`. The web and desktop managers retain this choice, and profile exports/imports preserve it. Such a profile can start and send without IMAP settings; receiving tools report that receiving is not configured and a successful send reports `sentCopyStatus=not_configured`. Existing profiles omit the new flag or use `true`, preserving their receiving and Sent-folder behavior. Readiness reports receiving separately and never connects to IMAP.
+
+The inventory recognizes registered profiles with bad passwords, a locked vault or a stopped endpoint. A broken or unreadable registration makes absence uncertain. Required sending failures, unavailable/unknown runtime generation and unsupported verification cannot become a successful result. Credentials remain in this product's SecretStore/environment; inventory and check responses expose no password, credential reference, token, endpoint URL, host path or raw provider exception.

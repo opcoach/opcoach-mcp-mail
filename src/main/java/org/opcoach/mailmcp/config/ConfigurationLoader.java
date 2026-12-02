@@ -36,12 +36,18 @@ public final class ConfigurationLoader {
             throw new ConfigurationException("Unable to read configuration: " + configPath, exception);
         }
 
+        return load(properties, requestedProfile);
+    }
+
+    /** Parses the same already bounded property snapshot used for an optimistic administration revision. */
+    MailConfiguration load(Properties properties, String requestedProfile) {
         String profile = value(properties, "profile", requestedProfile == null || requestedProfile.isBlank() ? "default" : requestedProfile);
         if (requestedProfile != null && !requestedProfile.isBlank() && !requestedProfile.equals(profile)) {
             throw new ConfigurationException("Requested profile " + requestedProfile + " differs from configured profile " + profile + ".");
         }
 
-        MailEndpoint imap = endpoint(properties, "imap");
+        boolean receivingEnabled = receivingEnabled(properties.getProperty("receiving.enabled", "true"));
+        MailEndpoint imap = receivingEnabled ? endpoint(properties, "imap") : optionalImap(properties);
         MailEndpoint smtp = endpoint(properties, "smtp");
         MailLimits limits = MailLimits.from(properties);
         Path auditPath = Path.of(value(properties, "audit.path", ConfigurationPaths.defaultAuditPath(configPath).toString()));
@@ -50,7 +56,7 @@ public final class ConfigurationLoader {
                 MailConfiguration.DEFAULT_INCOMING_MAILBOX,
                 "incoming.mailboxes"
         );
-        String sentMailbox = required(properties, "sent.mailbox");
+        String sentMailbox = receivingEnabled ? required(properties, "sent.mailbox") : value(properties, "sent.mailbox", "");
         String trashMailbox = value(properties, "trash.mailbox", "INBOX.Trash");
 
         return new MailConfiguration(
@@ -66,8 +72,20 @@ public final class ConfigurationLoader {
                 trashMailbox,
                 limits,
                 configPath,
-                auditPath
+                auditPath, receivingEnabled
         );
+    }
+
+    /** Missing legacy flags preserve full-mail operation; invalid flags never silently disable receiving. */
+    static boolean receivingEnabled(String value) {
+        if (!java.util.Set.of("true", "false").contains(value)) throw new ConfigurationException("Invalid receiving.enabled value.");
+        return Boolean.parseBoolean(value);
+    }
+
+    /** Keeps complete dormant IMAP settings editable while allowing an actual SMTP-only configuration. */
+    private static MailEndpoint optionalImap(Properties properties) {
+        try { return endpoint(properties, "imap"); }
+        catch (ConfigurationException ignored) { return null; }
     }
 
     private static MailEndpoint endpoint(Properties properties, String prefix) {

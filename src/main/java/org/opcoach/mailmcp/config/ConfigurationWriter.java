@@ -20,9 +20,12 @@ public final class ConfigurationWriter {
     public void write(ConfigurationDraft draft) {
         Properties properties = new Properties();
         properties.setProperty("profile", draft.profile());
+        properties.setProperty("receiving.enabled", Boolean.toString(draft.receivingEnabled()));
+        if (!draft.imapHost().isBlank() && draft.imapSecurity() != null) {
         properties.setProperty("imap.host", draft.imapHost());
         properties.setProperty("imap.port", Integer.toString(draft.imapPort()));
         properties.setProperty("imap.security", draft.imapSecurity().propertyValue());
+        }
         properties.setProperty("smtp.host", draft.smtpHost());
         properties.setProperty("smtp.port", Integer.toString(draft.smtpPort()));
         properties.setProperty("smtp.security", draft.smtpSecurity().propertyValue());
@@ -32,11 +35,11 @@ public final class ConfigurationWriter {
         if (draft.replyToAddress() != null && !draft.replyToAddress().isBlank()) {
             properties.setProperty("replyTo.address", draft.replyToAddress().trim());
         }
-        properties.setProperty("incoming.mailboxes", String.join(",", MailConfiguration.parseMailboxes(
+        properties.setProperty("incoming.mailboxes", draft.receivingEnabled() ? String.join(",", MailConfiguration.parseMailboxes(
                 draft.incomingMailboxes(),
                 MailConfiguration.DEFAULT_INCOMING_MAILBOX,
                 "incoming.mailboxes"
-        )));
+        )) : draft.incomingMailboxes());
         properties.setProperty("sent.mailbox", draft.sentMailbox());
         properties.setProperty("trash.mailbox", draft.trashMailbox());
 

@@ -144,6 +144,7 @@ public final class JakartaMailSender {
     }
 
     private String appendToSent(MimeMessage message) {
+        if (!configuration.receivingEnabled()) return "not_configured";
         try {
             Session imapSession = Session.getInstance(JakartaMailSessions.imapProperties(configuration.imap()));
             return appendToSent(imapSession, message);

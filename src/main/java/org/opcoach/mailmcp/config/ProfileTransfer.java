@@ -25,9 +25,10 @@ public final class ProfileTransfer {
                 properties.setProperty(prefix + "displayName", profile.displayName());
             }
             properties.setProperty(prefix + "mcp.port", Integer.toString(profile.mcpPort()));
+            properties.setProperty(prefix + "receiving.enabled", Boolean.toString(profile.receivingEnabled()));
             properties.setProperty(prefix + "imap.host", profile.imapHost());
             properties.setProperty(prefix + "imap.port", Integer.toString(profile.imapPort()));
-            properties.setProperty(prefix + "imap.security", profile.imapSecurity().propertyValue());
+            properties.setProperty(prefix + "imap.security", (profile.imapSecurity() == null ? ConnectionSecurity.SSL_TLS : profile.imapSecurity()).propertyValue());
             properties.setProperty(prefix + "smtp.host", profile.smtpHost());
             properties.setProperty(prefix + "smtp.port", Integer.toString(profile.smtpPort()));
             properties.setProperty(prefix + "smtp.security", profile.smtpSecurity().propertyValue());
@@ -69,7 +70,7 @@ public final class ProfileTransfer {
             profiles.add(new ProfileSnapshot(
                     required(properties, prefix + "name"),
                     parsePort(required(properties, prefix + "mcp.port"), prefix + "mcp.port"),
-                    required(properties, prefix + "imap.host"),
+                    properties.getProperty(prefix + "receiving.enabled", "true").equals("false") ? properties.getProperty(prefix + "imap.host", "") : required(properties, prefix + "imap.host"),
                     parsePort(required(properties, prefix + "imap.port"), prefix + "imap.port"),
                     ConnectionSecurity.parse(required(properties, prefix + "imap.security"), prefix + "imap.security"),
                     required(properties, prefix + "smtp.host"),
@@ -80,9 +81,9 @@ public final class ProfileTransfer {
                     properties.getProperty(prefix + "from.name", "").trim(),
                     properties.getProperty(prefix + "replyTo.address", "").trim(),
                     properties.getProperty(prefix + "incoming.mailboxes", MailConfiguration.DEFAULT_INCOMING_MAILBOX).trim(),
-                    required(properties, prefix + "sent.mailbox"),
-                    required(properties, prefix + "trash.mailbox"),
-                    properties.getProperty(prefix + "displayName", "")
+                    properties.getProperty(prefix + "receiving.enabled", "true").equals("false") ? properties.getProperty(prefix + "sent.mailbox", "") : required(properties, prefix + "sent.mailbox"),
+                    properties.getProperty(prefix + "receiving.enabled", "true").equals("false") ? properties.getProperty(prefix + "trash.mailbox", "") : required(properties, prefix + "trash.mailbox"),
+                    properties.getProperty(prefix + "displayName", ""), ConfigurationLoader.receivingEnabled(properties.getProperty(prefix + "receiving.enabled", "true"))
             ));
         }
         return profiles;
@@ -92,9 +93,9 @@ public final class ProfileTransfer {
         return new ProfileSnapshot(
                 registration.profile(),
                 registration.port(),
-                configuration.imap().host(),
-                configuration.imap().port(),
-                configuration.imap().security(),
+                configuration.imap() == null ? "" : configuration.imap().host(),
+                configuration.imap() == null ? 993 : configuration.imap().port(),
+                configuration.imap() == null ? ConnectionSecurity.SSL_TLS : configuration.imap().security(),
                 configuration.smtp().host(),
                 configuration.smtp().port(),
                 configuration.smtp().security(),
@@ -105,7 +106,7 @@ public final class ProfileTransfer {
                 configuration.incomingMailboxesProperty(),
                 configuration.sentMailbox(),
                 configuration.trashMailbox(),
-                registration.displayName()
+                registration.displayName(), configuration.receivingEnabled()
         );
     }
 
@@ -157,14 +158,21 @@ public final class ProfileTransfer {
             String incomingMailboxes,
             String sentMailbox,
             String trashMailbox,
-            String displayName
+            String displayName,
+            boolean receivingEnabled
     ) {
+        /** Preserves the existing full-mail constructor; receiving remains enabled by default. */
+        public ProfileSnapshot(String profile, int mcpPort, String imapHost, int imapPort, ConnectionSecurity imapSecurity, String smtpHost, int smtpPort, ConnectionSecurity smtpSecurity, String username, String fromAddress, String fromName, String replyToAddress, String incomingMailboxes, String sentMailbox, String trashMailbox, String displayName) {
+            this(profile, mcpPort, imapHost, imapPort, imapSecurity, smtpHost, smtpPort, smtpSecurity, username, fromAddress, fromName, replyToAddress, incomingMailboxes, sentMailbox, trashMailbox, displayName, true);
+        }
+
 
         public ProfileSnapshot {
             profile = ServerRegistry.registryName(profile);
             displayName = ServerRegistration.normalizeDisplayName(displayName);
             require(profile, "profile");
-            require(imapHost, "imap.host");
+            if (receivingEnabled) require(imapHost, "imap.host");
+            else if (imapHost == null) imapHost = "";
             require(smtpHost, "smtp.host");
             require(username, "username");
             require(fromAddress, "from.address");
@@ -176,15 +184,17 @@ public final class ProfileTransfer {
                     MailConfiguration.DEFAULT_INCOMING_MAILBOX,
                     "incoming.mailboxes"
             ));
-            require(sentMailbox, "sent.mailbox");
-            require(trashMailbox, "trash.mailbox");
+            if (receivingEnabled) require(sentMailbox, "sent.mailbox");
+            else if (sentMailbox == null) sentMailbox = "";
+            if (receivingEnabled) require(trashMailbox, "trash.mailbox");
+            else if (trashMailbox == null) trashMailbox = "";
             if (fromName == null) {
                 fromName = "";
             }
             if (replyToAddress == null) {
                 replyToAddress = "";
             }
-            if (imapSecurity == null) {
+            if (receivingEnabled && imapSecurity == null) {
                 throw new ConfigurationException("Missing profile export field: imap.security");
             }
             if (smtpSecurity == null) {
@@ -214,7 +224,7 @@ public final class ProfileTransfer {
                     replyToAddress,
                     incomingMailboxes,
                     sentMailbox,
-                    trashMailbox
+                    trashMailbox, receivingEnabled
             );
         }
 
