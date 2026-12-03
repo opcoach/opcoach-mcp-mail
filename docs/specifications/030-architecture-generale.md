@@ -37,7 +37,7 @@ Le flux principal d'un appel MCP doit suivre cette séquence:
 Organisation indicative:
 
 ```text
-org.opcoach.mailmcp
+ai.opcoach.mailmcp
   config
   mcp
   mail

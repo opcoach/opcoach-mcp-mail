@@ -8,6 +8,10 @@ Local-first MCP server for accessing a generic IMAP/SMTP mailbox from Codex, Cla
 
 The server does not depend on Gmail, Microsoft 365, or any proprietary OAuth flow. It runs on your machine or on a server you control. The email password is never sent to the AI model.
 
+In a company, each collaborator installs the server on their own computer and configures their authorized mail accounts. There is no shared company-wide MCP Mail server or centralized store of collaborators' credentials.
+
+Version **1.1.0** requires Java 25 and uses Maven coordinates `ai.opcoach:opcoach-mcp-mail:1.1.0` and Java packages under `ai.opcoach.mailmcp`. Existing profile locations, credential-store identifiers, environment variables, MCP tool names and the MCP registry ID `io.github.opcoach/opcoach-mcp-mail` remain unchanged. See [release notes](CHANGELOG.md).
+
 ![Web manager showing demo mailboxes with emoji profile names, email addresses, and mail checks](docs/images/manager-overview.jpg)
 
 ## Requirements
@@ -475,6 +479,7 @@ Authentication: none for localhost
 - `listMailboxes`: lists the available IMAP folders.
 - `searchMessages`: searches messages with text filters, inclusive received-date range (`since`/`until`), `limit`, and `beforeUid` cursor paging. Without an explicit `mailbox`, it searches every configured incoming folder.
 - `getMessage`: reads a specific message by UID.
+- `getMessage` body selection: `bodyFormat` accepts `text`, `html`, or `both`. It overrides legacy `includeHtml`; without it, `includeHtml=false` (default) selects text and `true` selects both. Text uses native plain text or local HTML conversion when needed, preserving paragraphs, lists and table associations.
 - `getAttachment`: retrieves a small attachment inline as base64. This is intentionally limited to avoid large JSON responses.
 - `getAttachmentInfo`: lists attachment metadata for one message without downloading contents.
 - `saveAttachment`: saves one attachment directly on the MCP server disk without returning its contents in JSON.
@@ -486,6 +491,28 @@ To page through a date range safely, call `searchMessages` again with `beforeUid
 Date filters use the IMAP received date. `until` is inclusive for the whole calendar day.
 Attachments are never downloaded automatically. Use `getAttachmentInfo` first, then `saveAttachment` for selected invoices or documents.
 Deletion is intentionally non-destructive by default: messages are moved to `trash.mailbox`, not permanently expunged.
+
+### Message Body Formats And Limits
+
+For readable text from an HTML-only notification, call `getMessage` with `bodyFormat: "text"`. To retrieve both representations:
+
+```json
+{
+  "mailbox": "INBOX",
+  "uid": "12345",
+  "bodyFormat": "both",
+  "maxBodyBytes": 12000,
+  "maxHtmlBytes": 100000
+}
+```
+
+Limits count UTF-8 bytes before JSON escaping. Text defaults to 12,000 bytes (maximum 100,000), HTML to 20,000 (maximum 500,000). Profile properties `limits.maxBodyBytes` and `limits.maxHtmlBytes` change these defaults, and explicit calls may request more up to the absolute ceilings. Invalid values return an error rather than being silently clamped.
+
+HTML is converted in full **before** the text output limit; `maxHtmlBytes` only limits returned HTML. Conversion runs locally without JavaScript or external resource downloads. It recognizes explicit hidden content and basic embedded CSS hiding rules, rather than reproducing a browser's full CSS layout.
+
+`bodyMetadata.textSource` reports `text/plain`, `html_conversion`, or null. `bodyMetadata.text` and `.html` report `requested`, `available`, `truncated`, `originalBytes`, `returnedBytes`, and `limitBytes`. Unrequested bodies have null availability/original size and an empty body string. No truncation marker is inserted and no UTF-8 character is split.
+
+Source processing has a separate 10 MiB safety limit, configurable downward with `limits.maxSourceBytes`. A message with a reported MIME size above that limit, including its attachments, or excessive actual decoded reads/MIME structure returns `message_source_too_large` without a partial successful body. The serialized `getMessage` payload budget is 4,000,000 bytes; excess returns `response_too_large` rather than damaged JSON. See [specification 30](specifications/30_Message_Body_Formats_And_Limits.md).
 
 ### Local Attachment Export
 

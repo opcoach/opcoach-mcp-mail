@@ -4,9 +4,9 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>org.opcoach</groupId>
+    <groupId>ai.opcoach</groupId>
     <artifactId>opcoach-mcp-mail</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <name>opcoach-mcp-mail</name>
     <description>Serveur MCP local-first pour boîtes mail IMAP/SMTP génériques.</description>
     <inceptionYear>2026</inceptionYear>
@@ -96,6 +96,25 @@
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>3.5.6</version>
+                <configuration>
+                    <systemPropertyVariables>
+                        <release.jar>${project.build.directory}/${opcoach.jar.finalName}.jar</release.jar>
+                        <release.version>${project.version}</release.version>
+                    </systemPropertyVariables>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.15.0</version>
             </plugin>
@@ -133,7 +152,7 @@
                             </filters>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>org.opcoach.mailmcp.MailMcpApplication</mainClass>
+                                    <mainClass>ai.opcoach.mailmcp.MailMcpApplication</mainClass>
                                 </transformer>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                                 <!-- Keep the contents of every dependency's license and notice files. -->
@@ -181,7 +200,7 @@
                                     <goal>java</goal>
                                 </goals>
                                 <configuration>
-                                    <mainClass>org.opcoach.mailmcp.config.TerminalSetupApplication</mainClass>
+                                    <mainClass>ai.opcoach.mailmcp.config.TerminalSetupApplication</mainClass>
                                 </configuration>
                             </execution>
                         </executions>
@@ -205,7 +224,7 @@
                                     <goal>java</goal>
                                 </goals>
                                 <configuration>
-                                    <mainClass>org.opcoach.mailmcp.config.SetupUiApplication</mainClass>
+                                    <mainClass>ai.opcoach.mailmcp.config.SetupUiApplication</mainClass>
                                 </configuration>
                             </execution>
                         </executions>

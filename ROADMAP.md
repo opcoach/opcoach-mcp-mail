@@ -1,6 +1,6 @@
 # Roadmap
 
-Verified GitHub inventory: 2026-12-02. Java 25 migration and release 1.1.0 accepted by the owner. The non-content sending-readiness dependency is allocated to this additive minor release for the accepted Platform 2.1.0 identity/mail lot. Every executable change requires an open issue under an accepted future release and its exact SemVer GitHub milestone and label.
+Release 1.1.0 delivery accepted by the owner on 2026-12-03, including body extraction and namespace migration. The non-content sending-readiness dependency is allocated to this additive minor release for the accepted Platform 2.1.0 identity/mail lot. Every executable change requires an issue under an accepted release and its exact SemVer GitHub milestone and label.
 
 ## Product scope
 
@@ -37,17 +37,13 @@ The project is intentionally focused: provide a local-first MCP bridge for gener
 
 All future changes must preserve the privacy limits: no secrets in logs, bounded reads, no unbounded mailbox scans, and no automatic attachment retrieval.
 
-## 1.1.0 — Accepted — Progress 2/3 (67%)
+## 1.1.0 — Implemented — Progress 6/6 (100%)
 
 | Issue | Title | Status |
 |---|---|---|
-| [#4](https://github.com/opcoach/opcoach-mcp-mail/issues/4) | [Build] Require patched Java 25 LTS for builds and launchers | Open — Java 25 migration accepted on 2026-11-25 |
+| [#2](https://github.com/opcoach/opcoach-mcp-mail/issues/2) | Show outgoing mail attempts in the web manager and MCP | Implemented — included in 1.1.0 |
+| [#3](https://github.com/opcoach/opcoach-mcp-mail/issues/3) | Migrate the Java namespace to ai.opcoach | Implemented — profiles and credentials preserved |
+| [#4](https://github.com/opcoach/opcoach-mcp-mail/issues/4) | [Build] Require patched Java 25 LTS for builds and launchers | Implemented — included in 1.1.0 |
 | [#5](https://github.com/opcoach/opcoach-mcp-mail/issues/5) | ~~[Mail readiness] Expose scoped non-content inventory and authenticated sending probes~~ | Closed — implemented and verified locally; 78 tests passed |
 | [#6](https://github.com/opcoach/opcoach-mcp-mail/issues/6) | ~~[Mail delivery] Preserve trusted identity and reconcile idempotent submissions~~ | Closed — implemented locally; full clean verification: 85 tests passed |
-
-## Unscheduled
-
-| Issue | Title | Status |
-|---|---|---|
-| [#3](https://github.com/opcoach/opcoach-mcp-mail/issues/3) | [1.1.0] Migrate the Java namespace to ai.opcoach | Open — no milestone |
-| [#2](https://github.com/opcoach/opcoach-mcp-mail/issues/2) | 1.1.0: Show outgoing mail attempts in the web manager and MCP | Open — no milestone |
+| [#7](https://github.com/opcoach/opcoach-mcp-mail/issues/7) | Message body formats, readable HTML and independent UTF-8 limits | Implemented — specification 30 and regression tests |
