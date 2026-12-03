@@ -13,7 +13,7 @@ $javaw = Get-Command 'javaw.exe' -ErrorAction SilentlyContinue
 if ($null -eq $javaw) {
     $java = Get-Command 'java.exe' -ErrorAction SilentlyContinue
     if ($null -eq $java) {
-        throw 'Java was not found. Install Temurin JDK 24 and reopen this window.'
+        throw 'Java was not found. Install Temurin JDK 25 and reopen this window.'
     }
     $javaExecutable = $java.Source
 } else {

@@ -90,7 +90,7 @@ EXTRA_JAVA_OPTS=()
 if [[ -n "${MAIL_MCP_JAVA_OPTS:-}" ]]; then
   EXTRA_JAVA_OPTS=($MAIL_MCP_JAVA_OPTS)
 fi
-ARGS=(-cp "$JAR" org.opcoach.mailmcp.config.WebManagerApplication --port "$PORT")
+ARGS=(-cp "$JAR" ai.opcoach.mailmcp.config.WebManagerApplication --port "$PORT")
 if [[ "$NO_OPEN" -eq 1 ]]; then
   ARGS+=(--no-open)
 fi

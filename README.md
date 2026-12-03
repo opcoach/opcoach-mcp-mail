@@ -1,12 +1,16 @@
 # opcoach-mcp-mail
 
 [![Security: local-first](https://img.shields.io/badge/security-local--first-2ea44f)](#security)
-[![Java: 24+](https://img.shields.io/badge/java-24%2B-007396)](#requirements)
+[![Java: 25+](https://img.shields.io/badge/java-25%2B-007396)](#requirements)
 [![Build: Maven Wrapper](https://img.shields.io/badge/build-Maven%20Wrapper-c71a36)](#local-build)
 
 Local-first MCP server for accessing a generic IMAP/SMTP mailbox from Codex, Claude Code Pro, Claude Desktop, or any MCP-compatible client.
 
 The server does not depend on Gmail, Microsoft 365, or any proprietary OAuth flow. It runs on your machine or on a server you control. The email password is never sent to the AI model.
+
+In a company, each collaborator installs the server on their own computer and configures their authorized mail accounts. There is no shared company-wide MCP Mail server or centralized store of collaborators' credentials.
+
+Version **1.1.0** requires Java 25 and uses Maven coordinates `ai.opcoach:opcoach-mcp-mail:1.1.0` and Java packages under `ai.opcoach.mailmcp`. Existing profile locations, credential-store identifiers, environment variables, MCP tool names and the MCP registry ID `io.github.opcoach/opcoach-mcp-mail` remain unchanged. See [release notes](CHANGELOG.md).
 
 ![Web manager showing demo mailboxes with emoji profile names, email addresses, and mail checks](docs/images/manager-overview.jpg)
 
@@ -14,16 +18,16 @@ The server does not depend on Gmail, Microsoft 365, or any proprietary OAuth flo
 
 - An email account compatible with IMAP and SMTP
 - An app password if your provider requires one
-- Java JDK 24 or newer
+- Java JDK 25 or newer; use patched Eclipse Temurin 25.0.5.1+2 or a newer security-fixed build
 
 Maven is not required: the repository includes the Maven Wrapper.
 
 ## Install Java On Windows
 
-If `java -version` fails, install Eclipse Temurin JDK 24 with the Windows x64 MSI installer:
+If `java -version` fails, install Eclipse Temurin JDK 25 with the Windows x64 MSI installer:
 
 ```text
-https://api.adoptium.net/v3/installer/latest/24/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk
+https://api.adoptium.net/v3/installer/latest/25/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk
 ```
 
 Install the JDK, not only the JRE. After installation, close and reopen the terminal, then check:
@@ -33,7 +37,7 @@ java -version
 javac -version
 ```
 
-Both commands should report version 24 or newer.
+Both commands should report version 25 or newer.
 
 ### TLS Certificate Trust On Windows
 
@@ -228,6 +232,8 @@ The `Mail check` column tests each profile in the background when the web manage
 In the **Server** settings, enter an optional **Profile name** such as `🧠 Ideas`. It appears in the manager's profile list. Leave it blank to display the **Profile ID**. Changing only the name keeps the same profile ID, saved password, and MCP URL.
 
 The **Email** column shows the configured IMAP username, which can differ from the sender address. It is available even when the MCP endpoint is stopped. Click the column header to sort by username.
+
+The **History** button shows the number of local send attempts for each profile. Open it to sort the journal, show failed or uncertain attempts, or remove one entry or the entire profile history. It only tracks sends made through this MCP server; it does not read the Sent folder. Deleting history never deletes mailbox messages. See the [send history specification](docs/specifications/140-historique-envoi.md).
 
 Import/export is intentionally non-secret. Exported files contain profile IDs and optional display names, local MCP ports, IMAP/SMTP hosts, security modes, usernames, sender identity, Reply-To, incoming folders, Sent folder, and Trash folder. They never contain mailbox passwords, vault passwords, bearer tokens, or stored local credentials. During import, profiles that already exist locally are unchecked by default; new profiles are checked by default. Imported profiles still require entering the mailbox password locally before use.
 
@@ -469,9 +475,11 @@ Authentication: none for localhost
 ## Exposed Tools
 
 - `sendEmail`: sends a text or HTML email with base64 attachments, then attempts to copy it to Sent.
+- `listSendAttempts`: reads this profile's local send history, newest first, with optional UTC date and outcome filters. Pass `nextCursor` to continue. SMTP acceptance does not prove delivery.
 - `listMailboxes`: lists the available IMAP folders.
 - `searchMessages`: searches messages with text filters, inclusive received-date range (`since`/`until`), `limit`, and `beforeUid` cursor paging. Without an explicit `mailbox`, it searches every configured incoming folder.
 - `getMessage`: reads a specific message by UID.
+- `getMessage` body selection: `bodyFormat` accepts `text`, `html`, or `both`. It overrides legacy `includeHtml`; without it, `includeHtml=false` (default) selects text and `true` selects both. Text uses native plain text or local HTML conversion when needed, preserving paragraphs, lists and table associations.
 - `getAttachment`: retrieves a small attachment inline as base64. This is intentionally limited to avoid large JSON responses.
 - `getAttachmentInfo`: lists attachment metadata for one message without downloading contents.
 - `saveAttachment`: saves one attachment directly on the MCP server disk without returning its contents in JSON.
@@ -483,6 +491,28 @@ To page through a date range safely, call `searchMessages` again with `beforeUid
 Date filters use the IMAP received date. `until` is inclusive for the whole calendar day.
 Attachments are never downloaded automatically. Use `getAttachmentInfo` first, then `saveAttachment` for selected invoices or documents.
 Deletion is intentionally non-destructive by default: messages are moved to `trash.mailbox`, not permanently expunged.
+
+### Message Body Formats And Limits
+
+For readable text from an HTML-only notification, call `getMessage` with `bodyFormat: "text"`. To retrieve both representations:
+
+```json
+{
+  "mailbox": "INBOX",
+  "uid": "12345",
+  "bodyFormat": "both",
+  "maxBodyBytes": 12000,
+  "maxHtmlBytes": 100000
+}
+```
+
+Limits count UTF-8 bytes before JSON escaping. Text defaults to 12,000 bytes (maximum 100,000), HTML to 20,000 (maximum 500,000). Profile properties `limits.maxBodyBytes` and `limits.maxHtmlBytes` change these defaults, and explicit calls may request more up to the absolute ceilings. Invalid values return an error rather than being silently clamped.
+
+HTML is converted in full **before** the text output limit; `maxHtmlBytes` only limits returned HTML. Conversion runs locally without JavaScript or external resource downloads. It recognizes explicit hidden content and basic embedded CSS hiding rules, rather than reproducing a browser's full CSS layout.
+
+`bodyMetadata.textSource` reports `text/plain`, `html_conversion`, or null. `bodyMetadata.text` and `.html` report `requested`, `available`, `truncated`, `originalBytes`, `returnedBytes`, and `limitBytes`. Unrequested bodies have null availability/original size and an empty body string. No truncation marker is inserted and no UTF-8 character is split.
+
+Source processing has a separate 10 MiB safety limit, configurable downward with `limits.maxSourceBytes`. A message with a reported MIME size above that limit, including its attachments, or excessive actual decoded reads/MIME structure returns `message_source_too_large` without a partial successful body. The serialized `getMessage` payload budget is 4,000,000 bytes; excess returns `response_too_large` rather than damaged JSON. See [specification 30](specifications/30_Message_Body_Formats_And_Limits.md).
 
 ### Local Attachment Export
 
@@ -538,3 +568,18 @@ Retention settings are maintained in `src/main/resources/logback.xml`.
 ## License
 
 MIT.
+
+## Non-content sending readiness
+
+The protected local manager exposes a versioned JSON inventory and readiness contract for integrators, described in [specification 10](specifications/10_Sending_Identity_Inventory_And_Readiness.md). `GET /api/v1/sending-identities` returns registered sender metadata without reading credentials or contacting mailboxes. `POST /api/v1/sending-identities/check` accepts exactly `profileId`, `address`, and `expectedRevision`. Both require the manager's existing private token; embedding adapters keep that token server-side.
+
+A successful check verifies the configured TLS policy, SMTP authentication, acceptance of the exact configured sender envelope, and the currently loaded manager-owned MCP runtime generation. The check sends MAIL FROM then RSET/QUIT, and never RCPT TO or DATA. It creates no message, outgoing-send attempt, recipient contact, folder change, or message read. A forwarding address alone is not sender authority; configure an alias as the profile's sender and verify it explicitly. Results contain bounded reason/stage codes and opaque fingerprints, expire after five minutes, and do not authorize a subsequent send or guarantee delivery.
+
+An explicitly sending-only profile uses `receiving.enabled=false`. The web and desktop managers retain this choice, and profile exports/imports preserve it. Such a profile can start and send without IMAP settings; receiving tools report that receiving is not configured and a successful send reports `sentCopyStatus=not_configured`. Existing profiles omit the new flag or use `true`, preserving their receiving and Sent-folder behavior. Readiness reports receiving separately and never connects to IMAP.
+
+The inventory recognizes registered profiles with bad passwords, a locked vault or a stopped endpoint. A broken or unreadable registration makes absence uncertain. Required sending failures, unavailable/unknown runtime generation and unsupported verification cannot become a successful result. Credentials remain in this product's SecretStore/environment; inventory and check responses expose no password, credential reference, token, endpoint URL, host path or raw provider exception.
+
+
+### Approved sender identity and safe retries
+
+An authenticated `sendEmail` client can add `sendingIdentity: {address, displayName, replyTo, language}` and a stable `idempotencyKey`. The exact address must be the configured profile sender; Reply-To defaults to that address. The caller retains responsibility for trusted message composition and approval. The keyed result is a durable receipt (`accepted`, `failed` or `uncertain`), queryable with `getSendReceipt({idempotencyKey})`. Acceptance is SMTP acceptance, not delivery confirmation. Never regenerate a key after a timeout: query its receipt and reconcile uncertainty first. Removing outgoing history does not remove this duplicate-prevention authority. See [specification 20](specifications/20_Trusted_Sending_Identity_And_Idempotent_Submission.md) for the closed contract and compatibility.

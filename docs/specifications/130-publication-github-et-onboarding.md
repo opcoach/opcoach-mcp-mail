@@ -45,7 +45,7 @@ La publication GitHub ne doit pas exiger de compte Gmail, OAuth propriétaire ou
 Pour Windows, la première expérience utilisateur attendue est:
 
 ```text
-Installer le JDK Temurin 24 si Java n'est pas disponible.
+Installer le JDK Temurin 25 si Java n'est pas disponible.
 Cloner le dépôt.
 Lancer mvnw.cmd clean verify.
 Lancer mvnw.cmd -DskipTests package.
