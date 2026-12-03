@@ -5,6 +5,7 @@ import org.opcoach.mailmcp.config.MailLimits;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
+import java.math.BigDecimal;
 
 public final class MailQueryParser {
 
@@ -44,9 +45,45 @@ public final class MailQueryParser {
         return new GetMessageQuery(
                 string(arguments, "mailbox", defaultMailbox),
                 uid(arguments),
-                bool(arguments, "includeHtml", false),
-                Math.min(integer(arguments, "maxBodyBytes", limits.maxBodyBytes()), limits.maxBodyBytes())
+                strictBoolean(arguments, "includeHtml", false),
+                bodyLimit(arguments, "maxBodyBytes", limits.maxBodyBytes(), MailLimits.BODY_BYTES_CEILING),
+                bodyFormat(arguments),
+                bodyLimit(arguments, "maxHtmlBytes", limits.maxHtmlBytes(), MailLimits.HTML_BYTES_CEILING)
         );
+    }
+
+    private static BodyFormat bodyFormat(Map<String, Object> arguments) {
+        if (!arguments.containsKey("bodyFormat")) return null;
+        Object value = arguments.get("bodyFormat");
+        if (value instanceof String format) {
+            return switch (format) {
+                case "text" -> BodyFormat.TEXT;
+                case "html" -> BodyFormat.HTML;
+                case "both" -> BodyFormat.BOTH;
+                default -> throw new IllegalArgumentException("bodyFormat must be text, html or both.");
+            };
+        }
+        throw new IllegalArgumentException("bodyFormat must be text, html or both.");
+    }
+
+    private static boolean strictBoolean(Map<String, Object> arguments, String key, boolean defaultValue) {
+        if (!arguments.containsKey(key)) return defaultValue;
+        if (arguments.get(key) instanceof Boolean value) return value;
+        throw new IllegalArgumentException(key + " must be a boolean.");
+    }
+
+    private static int bodyLimit(Map<String, Object> arguments, String key, int defaultValue, int ceiling) {
+        if (!arguments.containsKey(key)) return defaultValue;
+        Object raw = arguments.get(key);
+        if (raw instanceof Number number) {
+            try {
+                int value = new BigDecimal(number.toString()).intValueExact();
+                if (value >= 1 && value <= ceiling) return value;
+            } catch (NumberFormatException | ArithmeticException ignored) {
+                // Report one stable validation message for all invalid numeric representations.
+            }
+        }
+        throw new IllegalArgumentException(key + " must be an integer between 1 and " + ceiling + " UTF-8 bytes.");
     }
 
     public GetAttachmentQuery getAttachment(Map<String, Object> arguments) {

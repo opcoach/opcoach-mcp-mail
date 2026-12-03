@@ -81,12 +81,16 @@ public final class McpToolSchemas {
     }
 
     public static Map<String, Object> getMessage() {
+        Map<String, Object> bodyFormat = string("Returned body format. Overrides includeHtml when supplied; otherwise includeHtml=false selects text and true selects both.");
+        bodyFormat.put("enum", List.of("text", "html", "both"));
         return object(
                 props(
                         entry("mailbox", string("IMAP folder containing the message. Use the mailbox returned by searchMessages when available; otherwise the profile's first configured incoming folder is used.")),
                         entry("uid", string("Stable IMAP UID for the message.")),
-                        entry("includeHtml", bool("Include the bounded HTML body.", false)),
-                        entry("maxBodyBytes", integer("Maximum returned plain-text body size.", 1, 100_000, 12_000))
+                        entry("bodyFormat", bodyFormat),
+                        entry("includeHtml", bool("Legacy selection: false returns text, true returns both. Ignored for format selection when bodyFormat is supplied.", false)),
+                        entry("maxBodyBytes", integer("Text output limit in UTF-8 bytes, applied after HTML conversion. Defaults to profile limits.maxBodyBytes (12000 initially).", 1, 100_000, 12_000)),
+                        entry("maxHtmlBytes", integer("Independent HTML output limit in UTF-8 bytes. Defaults to profile limits.maxHtmlBytes (20000 initially). Never limits text conversion input.", 1, 500_000, 20_000))
                 ),
                 List.of("uid")
         );

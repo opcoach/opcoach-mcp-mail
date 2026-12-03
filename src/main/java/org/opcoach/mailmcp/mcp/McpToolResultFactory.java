@@ -2,10 +2,10 @@ package org.opcoach.mailmcp.mcp;
 
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.spec.McpSchema;
-import org.opcoach.mailmcp.security.DataLimiter;
 import org.opcoach.mailmcp.security.SafeErrorMessage;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,11 +28,16 @@ public final class McpToolResultFactory {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("ok", true);
         payload.put("data", data == null ? Map.of() : data);
-        return McpSchema.CallToolResult.builder()
-                .content(List.of(McpSchema.TextContent.builder(write(payload)).build()))
-                .structuredContent(payload)
-                .isError(false)
-                .build();
+        try {
+            String json = jsonMapper.writeValueAsString(payload);
+            if (json.getBytes(StandardCharsets.UTF_8).length > maxResultBytes) {
+                return failure("response_too_large", "Response exceeds the " + maxResultBytes
+                        + " byte serialized payload limit. Request smaller body limits or fewer results.");
+            }
+            return result(payload, json, false);
+        } catch (IOException exception) {
+            return failure("serialization_error", "Response is not serializable.");
+        }
     }
 
     public McpSchema.CallToolResult failure(String code, String message) {
@@ -42,18 +47,20 @@ public final class McpToolResultFactory {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("ok", false);
         payload.put("error", error);
-        return McpSchema.CallToolResult.builder()
-                .content(List.of(McpSchema.TextContent.builder(write(payload)).build()))
-                .structuredContent(payload)
-                .isError(true)
-                .build();
+        try {
+            return result(payload, jsonMapper.writeValueAsString(payload), true);
+        } catch (IOException exception) {
+            Map<String, Object> fallback = Map.of("ok", false, "error", Map.of("code", "serialization_error",
+                    "message", "Response is not serializable."));
+            return result(fallback, "{\"ok\":false,\"error\":{\"code\":\"serialization_error\",\"message\":\"Response is not serializable.\"}}", true);
+        }
     }
 
-    private String write(Object value) {
-        try {
-            return DataLimiter.truncateUtf8(jsonMapper.writeValueAsString(value), maxResultBytes);
-        } catch (IOException exception) {
-            return "{\"ok\":false,\"error\":{\"code\":\"serialization_error\",\"message\":\"Response is not serializable.\"}}";
-        }
+    private static McpSchema.CallToolResult result(Map<String, Object> payload, String json, boolean error) {
+        return McpSchema.CallToolResult.builder()
+                .content(List.of(McpSchema.TextContent.builder(json).build()))
+                .structuredContent(payload)
+                .isError(error)
+                .build();
     }
 }

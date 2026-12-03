@@ -31,7 +31,32 @@ Sans paramètre `mailbox`, `searchMessages` parcourt tous les dossiers définis 
 
 Si un seul dossier entrant est configuré, il est utilisé par défaut. La valeur historique reste `INBOX` lorsqu'aucune propriété `incoming.mailboxes` n'est présente.
 
-`getMessage` récupère un message précis et applique les limites de taille configurées.
+`getMessage` récupère un message précis et applique les limites de taille configurées. Le contrat de référence de la version 1.1.0 est la [spécification 30 — formats et limites des corps](../../specifications/30_Message_Body_Formats_And_Limits.md), suivie dans l'[issue nº 7](https://github.com/opcoach/opcoach-mcp-mail/issues/7).
+
+### Choix du format et compatibilité
+
+- `bodyFormat: "text"` demande un texte lisible ; `"html"` demande le HTML ; `"both"` demande les deux.
+- Lorsque `bodyFormat` est fourni, il détermine les formats retournés, quelle que soit la valeur de `includeHtml`.
+- Sans `bodyFormat`, la sélection historique est conservée : `includeHtml` absent ou faux demande le texte ; vrai demande les deux.
+- Une partie `text/plain` correctement décodée et non vide après normalisation des espaces est prioritaire. Sinon, le HTML complet sélectionné est interprété en texte avant toute limitation de sortie.
+- Le serveur utilise un parseur HTML local et un formateur qui préservent les paragraphes, titres, listes et associations entre cellules de tableaux. Il décode les entités, conserve les accents, montants, devises et références, et exclut les scripts, styles, commentaires et contenus masqués reconnus. Aucun JavaScript n'est exécuté et aucune ressource externe n'est téléchargée. Il ne reproduit pas tout le moteur CSS d'un navigateur.
+
+### Limites indépendantes
+
+| Paramètre | Valeur par défaut | Plafond autorisé | Unité |
+|---|---:|---:|---|
+| `maxBodyBytes` | 12 000 | 100 000 | octets UTF-8 du texte retourné |
+| `maxHtmlBytes` | 20 000 | 500 000 | octets UTF-8 du HTML retourné |
+
+Les propriétés du profil `limits.maxBodyBytes` et `limits.maxHtmlBytes` permettent de changer les valeurs par défaut dans ces plafonds. Une demande explicite peut dépasser la valeur par défaut. Les paramètres invalides sont refusés avec une erreur `invalid_request` ; ils ne sont pas ramenés silencieusement au plafond. La limite HTML de sortie ne s'applique jamais au HTML utilisé pour produire le texte.
+
+La propriété `limits.maxSourceBytes` protège séparément le traitement du message source : 10 Mio (10 485 760 octets) par défaut et au maximum, configurable à une valeur inférieure. Une taille MIME annoncée supérieure à cette limite, un dépassement des lectures réelles des parties textuelles ou une structure MIME excessive provoquent `message_source_too_large`, sans succès partiel. Une grosse pièce jointe peut donc faire refuser `getMessage` sur la taille annoncée, sans modifier les outils dédiés aux pièces jointes.
+
+### Métadonnées de sortie
+
+Les champs `textBody` et `htmlBody` restent présents, avec une chaîne vide pour un format non demandé ou absent. `bodyMetadata.textSource` indique `text/plain`, `html_conversion` ou `null`. Les objets `bodyMetadata.text` et `bodyMetadata.html` décrivent chacun `requested`, `available`, `truncated`, `originalBytes`, `returnedBytes` et `limitBytes`. Les tailles avant et après limitation portent sur les chaînes décodées, avant échappement JSON. Un format non demandé a une disponibilité et une taille d'origine inconnues (`null`).
+
+Les limites ne coupent aucun caractère UTF-8 et n'ajoutent aucun marqueur au contenu. La réponse JSON reste valide et cohérente avec `structuredContent`. Le budget sérialisé de `getMessage` est de 4 000 000 octets ; un dépassement produit `response_too_large`.
 
 ## Points d'attention
 
@@ -54,8 +79,9 @@ Exemple d'appel `getMessage`:
 {
   "mailbox": "INBOX",
   "uid": "12345",
-  "includeHtml": false,
-  "maxBodyBytes": 12000
+  "bodyFormat": "both",
+  "maxBodyBytes": 12000,
+  "maxHtmlBytes": 100000
 }
 ```
 

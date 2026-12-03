@@ -9,6 +9,7 @@ Définir comment un utilisateur ou un stagiaire installe, compile et lance le se
 - Le repo inclut Maven Wrapper.
 - Le build produit un jar exécutable.
 - Le dépôt public doit pouvoir être utilisé après un simple `git clone`.
+- En entreprise, l'installation, la configuration des accès mail et les mises à jour sont réalisées sur le poste de chaque collaborateur, sans serveur MCP Mail centralisé pour l'entreprise.
 - `./mvnw clean verify` reste non interactif pour être compatible avec GitHub Actions et les environnements CI.
 - Un profil Maven explicite `-Psetup` lance l'assistant terminal de configuration.
 - Un profil Maven explicite `-Psetup-ui` peut lancer une mini UI locale de configuration.

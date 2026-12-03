@@ -36,7 +36,7 @@ Les schemas MCP doivent rester compatibles avec Codex, Claude Desktop et les cli
 
 `searchMessages` recherche des messages avec limites. Il accepte notamment un intervalle fermé de dates de réception avec `since` et `until`, au format `yyyy-MM-dd`, ainsi qu'un curseur `beforeUid` pour parcourir progressivement les résultats du plus récent au plus ancien.
 
-`getMessage` lit un message précis par UID.
+`getMessage` lit un message précis par UID. Il accepte `bodyFormat` (`text`, `html`, `both`), prioritaire sur le paramètre historique `includeHtml`, ainsi que les limites indépendantes `maxBodyBytes` et `maxHtmlBytes` en octets UTF-8. Il renvoie les métadonnées de provenance et de troncature décrites dans la [spécification de lecture](070-lecture-imap-et-recherche.md).
 
 `getAttachment` récupère explicitement une pièce jointe par identifiant.
 

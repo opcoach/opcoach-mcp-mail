@@ -222,11 +222,11 @@ final class MimeMessageExtractor {
         return null;
     }
 
-    private static AttachmentInfo info(Part part, String partId) throws MessagingException {
+    static AttachmentInfo info(Part part, String partId) throws MessagingException {
         return new AttachmentInfo(partId, safeFilename(part), contentType(part), Math.max(part.getSize(), 0));
     }
 
-    private static boolean isAttachment(Part part) throws MessagingException {
+    static boolean isAttachment(Part part) throws MessagingException {
         String disposition = part.getDisposition();
         if (Part.ATTACHMENT.equalsIgnoreCase(disposition)) {
             return true;
@@ -237,7 +237,7 @@ final class MimeMessageExtractor {
         return part.getFileName() != null && !part.getFileName().isBlank();
     }
 
-    private static String childId(String parent, int index, boolean parentIsRoot) {
+    static String childId(String parent, int index, boolean parentIsRoot) {
         if (parentIsRoot) {
             return "part-" + index;
         }

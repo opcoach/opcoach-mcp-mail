@@ -37,6 +37,7 @@ public final class JakartaImapClient {
     private final MailConfiguration configuration;
     private final String password;
     private final MimeMessageExtractor extractor = new MimeMessageExtractor();
+    private final MessageBodyExtractor bodyExtractor = new MessageBodyExtractor();
     private final AttachmentStorage attachmentStorage;
     private Store cachedStore;
 
@@ -90,11 +91,7 @@ public final class JakartaImapClient {
             Folder folder = open(store, query.mailbox(), Folder.READ_ONLY);
             try {
                 Message message = messageByUid(folder, query.uid());
-                MimeMessageExtractor.ExtractedMessage extracted = extractor.extract(
-                        message,
-                        query.maxBodyBytes(),
-                        query.includeHtml() ? configuration.limits().maxHtmlBytes() : 1
-                );
+                MessageBodyExtractor.ExtractedBody extracted = bodyExtractor.extract(message, query, configuration.limits().maxSourceBytes());
                 return new MessageDetails(
                         Long.toString(query.uid()),
                         query.mailbox(),
@@ -103,9 +100,10 @@ public final class JakartaImapClient {
                         addressList(message.getAllRecipients()),
                         format(messageDate(message)),
                         !message.isSet(Flags.Flag.SEEN),
-                        DataLimiter.truncateUtf8(extracted.textBody(), query.maxBodyBytes()),
-                        query.includeHtml() ? DataLimiter.truncateUtf8(extracted.htmlBody(), configuration.limits().maxHtmlBytes()) : "",
-                        extracted.attachments()
+                        extracted.textBody(),
+                        extracted.htmlBody(),
+                        extracted.attachments(),
+                        extracted.metadata()
                 );
             } finally {
                 folder.close(false);

@@ -30,6 +30,10 @@ Les tests couvrent:
 - copie dans Envoyés;
 - recherche IMAP bornée;
 - lecture par UID;
+- choix texte, HTML ou les deux, priorité de `bodyFormat` et compatibilité de `includeHtml`;
+- interprétation d'un HTML complet dont les informations utiles suivent plus de 20 000 octets de styles et de présentation;
+- limites indépendantes, métadonnées de troncature, accents, entités, tableaux et frontières UTF-8;
+- rejet explicite des paramètres invalides, dépassements de source et réponses trop volumineuses, sans JSON tronqué;
 - récupération explicite de pièce jointe;
 - erreur d'authentification;
 - absence de secret dans les résultats;

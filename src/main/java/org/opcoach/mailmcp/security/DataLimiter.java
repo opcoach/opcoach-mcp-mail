@@ -19,11 +19,20 @@ public final class DataLimiter {
         if (bytes.length <= maxBytes) {
             return value;
         }
-        int length = Math.max(0, maxBytes);
+        return truncateUtf8Content(value, maxBytes) + "\n[content truncated]";
+    }
+
+    /** A UTF-8 prefix bounded by bytes, with no marker inserted into the content. */
+    public static String truncateUtf8Content(String value, int maxBytes) {
+        if (maxBytes < 0) throw new IllegalArgumentException("maxBytes must be nonnegative.");
+        if (value == null) return "";
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length <= maxBytes) return value;
+        int length = maxBytes;
         while (length > 0 && (bytes[length] & 0xC0) == 0x80) {
             length--;
         }
-        return new String(bytes, 0, length, StandardCharsets.UTF_8) + "\n[content truncated]";
+        return new String(bytes, 0, length, StandardCharsets.UTF_8);
     }
 
     public static byte[] readAtMost(InputStream input, int maxBytes) throws IOException {

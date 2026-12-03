@@ -9,6 +9,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ConfigurationWriterTest {
 
@@ -36,6 +37,20 @@ class ConfigurationWriterTest {
         );
 
         new ConfigurationWriter(config).write(draft);
+
+        // Settings outside the manager form must survive subsequent form saves.
+        var properties = new java.util.Properties();
+        try (var input = Files.newInputStream(config)) { properties.load(input); }
+        properties.setProperty("limits.maxBodyBytes", "32000");
+        properties.setProperty("limits.maxHtmlBytes", "150000");
+        properties.setProperty("limits.maxSourceBytes", "1048576");
+        try (var output = Files.newOutputStream(config)) { properties.store(output, "test"); }
+        new ConfigurationWriter(config).write(draft);
+        var reloaded = new java.util.Properties();
+        try (var input = Files.newInputStream(config)) { reloaded.load(input); }
+        assertEquals("32000", reloaded.getProperty("limits.maxBodyBytes"));
+        assertEquals("150000", reloaded.getProperty("limits.maxHtmlBytes"));
+        assertEquals("1048576", reloaded.getProperty("limits.maxSourceBytes"));
 
         String content = Files.readString(config);
         assertTrue(content.contains("imap.host=imap.example.com"));

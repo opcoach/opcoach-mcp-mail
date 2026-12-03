@@ -4,6 +4,8 @@ import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.opcoach.mailmcp.config.ConfigurationException;
+import org.opcoach.mailmcp.config.MailLimits;
+import org.opcoach.mailmcp.mail.MessageSourceLimitException;
 
 import java.util.List;
 import java.util.Map;
@@ -13,10 +15,12 @@ public final class MailToolRegistry {
 
     private final MailToolService mailToolService;
     private final McpToolResultFactory resultFactory;
+    private final McpToolResultFactory messageResultFactory;
 
     public MailToolRegistry(MailToolService mailToolService, McpJsonMapper jsonMapper) {
         this.mailToolService = mailToolService;
         this.resultFactory = new McpToolResultFactory(jsonMapper);
+        this.messageResultFactory = new McpToolResultFactory(jsonMapper, MailLimits.MESSAGE_RESULT_BYTES);
     }
 
     public List<McpServerFeatures.SyncToolSpecification> toolSpecifications() {
@@ -55,7 +59,10 @@ public final class MailToolRegistry {
 
     private McpSchema.CallToolResult callTool(String toolName, Function<Map<String, Object>, Object> handler, Map<String, Object> arguments) {
         try {
-            return resultFactory.success(handler.apply(arguments == null ? Map.of() : arguments));
+            Object result = handler.apply(arguments == null ? Map.of() : arguments);
+            return (MailToolNames.GET_MESSAGE.equals(toolName) ? messageResultFactory : resultFactory).success(result);
+        } catch (MessageSourceLimitException exception) {
+            return resultFactory.failure("message_source_too_large", exception.getMessage());
         } catch (IllegalArgumentException | ConfigurationException exception) {
             return resultFactory.failure("invalid_request", exception.getMessage());
         } catch (Exception exception) {

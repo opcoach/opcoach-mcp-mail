@@ -18,12 +18,14 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>25</maven.compiler.release>
+        <opcoach.jar.finalName>opcoach-mcp-mail</opcoach.jar.finalName>
         <mcp.sdk.version>2.0.0</mcp.sdk.version>
         <jakarta.mail.version>2.1.5</jakarta.mail.version>
         <angus.mail.version>2.0.5</angus.mail.version>
         <jetty.version>12.1.10</jetty.version>
         <junit.version>6.1.0</junit.version>
         <greenmail.version>2.1.9</greenmail.version>
+        <jsoup.version>1.24.1</jsoup.version>
         <slf4j.version>2.0.18</slf4j.version>
         <logback.version>1.6.3</logback.version>
     </properties>
@@ -41,6 +43,11 @@
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>${jsoup.version}</version>
+        </dependency>
         <dependency>
             <groupId>io.modelcontextprotocol.sdk</groupId>
             <artifactId>mcp</artifactId>
@@ -143,7 +150,7 @@
                                     <resource>META-INF/NOTICE.md</resource>
                                 </transformer>
                             </transformers>
-                            <finalName>opcoach-mcp-mail</finalName>
+                            <finalName>${opcoach.jar.finalName}</finalName>
                         </configuration>
                     </execution>
                 </executions>
@@ -152,6 +159,12 @@
     </build>
 
     <profiles>
+        <profile>
+            <id>release-jar</id>
+            <properties>
+                <opcoach.jar.finalName>${project.build.finalName}</opcoach.jar.finalName>
+            </properties>
+        </profile>
         <profile>
             <id>setup</id>
             <build>

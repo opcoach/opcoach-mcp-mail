@@ -71,7 +71,36 @@ class MailToolRegistryTest {
                 ((Map<?, ?>) tool.inputSchema().get("properties")).keySet());
     }
 
-    private static final class StubMailToolService implements MailToolService {
+    @Test
+    void getMessageUsesItsOwnBudgetAndReportsSourceSafetyErrors() {
+        var mapper = McpJsonDefaults.getMapper();
+        var registry = new MailToolRegistry(new StubMailToolService() {
+            @Override public Object getMessage(Map<String, Object> arguments) {
+                if (arguments.containsKey("oversize")) {
+                    throw new org.opcoach.mailmcp.mail.MessageSourceLimitException("Source safety limit exceeded.");
+                }
+                return Map.of("htmlBody", "x".repeat(150_000));
+            }
+        }, mapper);
+        var specification = registry.toolSpecifications().stream()
+                .filter(tool -> tool.tool().name().equals(MailToolNames.GET_MESSAGE)).findFirst().orElseThrow();
+        var result = specification.callHandler().apply(null, new McpSchema.CallToolRequest("getMessage", Map.of()));
+        assertFalse(result.isError());
+        var failure = specification.callHandler().apply(null, new McpSchema.CallToolRequest("getMessage", Map.of("oversize", true)));
+        assertTrue(failure.isError());
+        assertEquals("message_source_too_large", ((Map<?, ?>) ((Map<?, ?>) failure.structuredContent()).get("error")).get("code"));
+    }
+
+    @Test
+    void getMessageSchemaAdvertisesIndependentUtf8Limits() {
+        var properties = (Map<?, ?>) McpToolSchemas.getMessage().get("properties");
+        assertEquals(List.of("text", "html", "both"), ((Map<?, ?>) properties.get("bodyFormat")).get("enum"));
+        assertEquals(100_000, ((Map<?, ?>) properties.get("maxBodyBytes")).get("maximum"));
+        assertEquals(500_000, ((Map<?, ?>) properties.get("maxHtmlBytes")).get("maximum"));
+        assertEquals(20_000, ((Map<?, ?>) properties.get("maxHtmlBytes")).get("default"));
+    }
+
+    private static class StubMailToolService implements MailToolService {
 
         @Override
         public Object sendEmail(Map<String, Object> arguments) {

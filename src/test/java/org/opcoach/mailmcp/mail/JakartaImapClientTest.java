@@ -41,6 +41,50 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JakartaImapClientTest {
 
     @Test
+    void readsHtmlOnlyMessagesWithIndependentLimitsAndLegacySelection() throws Exception {
+        GreenMail greenMail = new GreenMail(new ServerSetup(0, "127.0.0.1", ServerSetup.PROTOCOL_IMAP));
+        greenMail.start();
+        try {
+            var user = greenMail.setUser("training@example.com", "training@example.com", "secret");
+            String html = "<style>" + "/* presentation */".repeat(1500) + "</style><table>"
+                    + "<tr><td>Montant</td><td>42,50 &euro;</td></tr>"
+                    + "<tr><td>Référence</td><td>VIR-IMAP-TEST</td></tr></table>";
+            MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
+            message.setFrom("sender@example.com");
+            message.setRecipients(jakarta.mail.Message.RecipientType.TO, "training@example.com");
+            message.setSubject("Paiement reçu", "UTF-8");
+            message.setContent(html, "text/html; charset=UTF-8");
+            message.saveChanges();
+            user.deliver(message);
+            var service = new MailApplicationService(configuration(greenMail.getImap().getPort()), "secret");
+            @SuppressWarnings("unchecked")
+            var search = (Map<String, Object>) service.searchMessages(Map.of("limit", 1));
+            var uid = ((MessageSummary) ((List<?>) search.get("messages")).getFirst()).uid();
+            for (String format : new String[]{"text", "html", "both"}) {
+                var details = (MessageDetails) service.getMessage(Map.of("uid", uid, "bodyFormat", format,
+                        "includeHtml", !format.equals("both"), "maxHtmlBytes", 100_000));
+                assertEquals("Paiement reçu", details.subject());
+                assertEquals(!format.equals("html"), details.bodyMetadata().text().requested());
+                assertEquals(!format.equals("text"), details.bodyMetadata().html().requested());
+                if (!format.equals("html")) {
+                    assertTrue(details.textBody().contains("Montant | 42,50 €"));
+                    assertTrue(details.textBody().contains("Référence | VIR-IMAP-TEST"));
+                }
+                if (!format.equals("text")) assertEquals(html, details.htmlBody());
+            }
+            var legacyText = (MessageDetails) service.getMessage(Map.of("uid", uid));
+            assertTrue(legacyText.textBody().contains("VIR-IMAP-TEST"));
+            assertEquals("", legacyText.htmlBody());
+            var legacyBoth = (MessageDetails) service.getMessage(Map.of("uid", uid, "includeHtml", true));
+            assertTrue(legacyBoth.bodyMetadata().html().truncated());
+            assertEquals(20_000, legacyBoth.bodyMetadata().html().returnedBytes());
+            assertFalse(legacyBoth.bodyMetadata().text().truncated());
+        } finally {
+            greenMail.stop();
+        }
+    }
+
+    @Test
     void searchesReadsAndFetchesAttachmentByUid(@TempDir Path attachmentsDir) throws Exception {
         String previousAttachmentDir = System.getProperty(ConfigurationPaths.ATTACHMENT_DIR_PROPERTY);
         System.setProperty(ConfigurationPaths.ATTACHMENT_DIR_PROPERTY, attachmentsDir.toString());

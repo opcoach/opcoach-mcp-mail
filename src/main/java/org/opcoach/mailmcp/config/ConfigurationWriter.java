@@ -1,6 +1,7 @@
 package org.opcoach.mailmcp.config;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,6 +45,15 @@ public final class ConfigurationWriter {
         properties.setProperty("trash.mailbox", draft.trashMailbox());
 
         try {
+            // Manager forms do not edit advanced limits; retain them on every save.
+            if (Files.exists(configPath)) {
+                Properties existing = new Properties();
+                try (InputStream input = Files.newInputStream(configPath)) { existing.load(input); }
+                for (String key : existing.stringPropertyNames()) {
+                    if (key.startsWith("limits.")) properties.setProperty(key, existing.getProperty(key));
+                }
+                MailLimits.from(properties);
+            }
             Path parent = configPath.toAbsolutePath().getParent();
             if (parent != null) {
                 Files.createDirectories(parent);
