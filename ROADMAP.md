@@ -1,5 +1,7 @@
 # Roadmap
 
+Profile-name sorting correction requested on 2026-12-11 for patch release 1.1.1. The owner requested implementation, a local commit and a local restart only; publication is pending.
+
 Release 1.1.0 delivery accepted by the owner on 2026-12-03, including body extraction and namespace migration. The non-content sending-readiness dependency is allocated to this additive minor release for the accepted Platform 2.1.0 identity/mail lot. Every executable change requires an issue under an accepted release and its exact SemVer GitHub milestone and label.
 
 ## Product scope
@@ -36,6 +38,12 @@ The project is intentionally focused: provide a local-first MCP bridge for gener
 - Self-contained Windows `.exe` distribution.
 
 All future changes must preserve the privacy limits: no secrets in logs, bounded reads, no unbounded mailbox scans, and no automatic attachment retrieval.
+
+## 1.1.1 — Pending publication — Progress 0/1 (0%)
+
+| Issue | Title | Status |
+|---|---|---|
+| [#9](https://github.com/opcoach/opcoach-mcp-mail/issues/9) | Ignore leading emoji when sorting the Profile column | Open — implemented and verified locally (120 tests); publication pending |
 
 ## 1.1.0 — Implemented — Progress 6/6 (100%)
 

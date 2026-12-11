@@ -231,6 +231,8 @@ The `Mail check` column tests each profile in the background when the web manage
 
 In the **Server** settings, enter an optional **Profile name** such as `🧠 Ideas`. It appears in the manager's profile list. Leave it blank to display the **Profile ID**. Changing only the name keeps the same profile ID, saved password, and MCP URL.
 
+Click the **Profile** column header to sort by name, ignoring leading emoji and whitespace while keeping them visible. Sorting remains case-insensitive; emoji-only names use the profile ID. Click again to reverse the order.
+
 The **Email** column shows the configured IMAP username, which can differ from the sender address. It is available even when the MCP endpoint is stopped. Click the column header to sort by username.
 
 The **History** button shows the number of local send attempts for each profile. Open it to sort the journal, show failed or uncertain attempts, or remove one entry or the entire profile history. It only tracks sends made through this MCP server; it does not read the Sent folder. Deleting history never deletes mailbox messages. See the [send history specification](docs/specifications/140-historique-envoi.md).
