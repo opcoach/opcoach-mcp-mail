@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1 — 2026-12-12
+
+- Fix Profile column sorting in the Web Manager: ignore leading emoji and Unicode whitespace when comparing names, while keeping the original labels visible. Handle composed emoji, skin tones, flags, variation selectors and keycaps in both sort directions. Preserve ordinary numeric prefixes, punctuation, accents, embedded emoji and Email/URL ordering. Emoji-only labels use the profile ID; equal names use a deterministic profile-ID tie-break. [#9](https://github.com/opcoach/opcoach-mcp-mail/issues/9)
+- Preserve existing profile files, credential stores and MCP tool contracts. Java 25 remains required.
+
 ## 1.1.0 — 2026-12-03
 
 - Fix `getMessage` for HTML-only mail: convert the complete selected HTML into readable text before limiting output, preserving paragraphs, lists, tables, accents, amounts, currencies and references. No provider-specific behavior, JavaScript execution or external resource fetching.

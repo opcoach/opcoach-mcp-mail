@@ -10,7 +10,7 @@ The server does not depend on Gmail, Microsoft 365, or any proprietary OAuth flo
 
 In a company, each collaborator installs the server on their own computer and configures their authorized mail accounts. There is no shared company-wide MCP Mail server or centralized store of collaborators' credentials.
 
-Version **1.1.0** requires Java 25 and uses Maven coordinates `ai.opcoach:opcoach-mcp-mail:1.1.0` and Java packages under `ai.opcoach.mailmcp`. Existing profile locations, credential-store identifiers, environment variables, MCP tool names and the MCP registry ID `io.github.opcoach/opcoach-mcp-mail` remain unchanged. See [release notes](CHANGELOG.md).
+Version **1.1.1** requires Java 25 and uses Maven coordinates `ai.opcoach:opcoach-mcp-mail:1.1.1` and Java packages under `ai.opcoach.mailmcp`. Existing profile locations, credential-store identifiers, environment variables, MCP tool names and the MCP registry ID `io.github.opcoach/opcoach-mcp-mail` remain unchanged. See [release notes](CHANGELOG.md).
 
 ![Web manager showing demo mailboxes with emoji profile names, email addresses, and mail checks](docs/images/manager-overview.jpg)
 
