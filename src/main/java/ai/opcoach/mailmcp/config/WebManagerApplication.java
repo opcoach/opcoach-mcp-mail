@@ -42,6 +42,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class WebManagerApplication {
 
@@ -49,6 +51,7 @@ public final class WebManagerApplication {
     private static final int DEFAULT_PORT = 18100;
     private static final String LOCAL_HOST = "127.0.0.1";
     private static final Duration HEALTH_TIMEOUT = Duration.ofSeconds(2);
+    private static final Pattern PROFILE_LABEL_CLUSTER = Pattern.compile("\\X");
 
     private final ServerRegistry registry = ServerRegistry.defaultRegistry();
     private final EmbeddedMcpServerManager mcpServerManager = new EmbeddedMcpServerManager();
@@ -466,16 +469,37 @@ public final class WebManagerApplication {
     static List<ServerRow> sortedServerRows(List<ServerRegistration> registrations, String sort, String direction) {
         boolean descending = "desc".equals(direction);
         Comparator<String> textOrder = descending ? String.CASE_INSENSITIVE_ORDER.reversed() : String.CASE_INSENSITIVE_ORDER;
-        Comparator<ServerRow> profileOrder = Comparator
+        Comparator<ServerRow> labelOrder = Comparator
                 .comparing((ServerRow row) -> row.registration().label(), String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(row -> row.registration().profile());
+        Comparator<ServerRow> profileOrder = Comparator
+                .comparing((ServerRow row) -> profileSortKey(row.registration()), String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(row -> row.registration().profile());
         Comparator<ServerRow> comparator = switch (sort) {
             case "email" -> Comparator.comparing(ServerRow::email, Comparator.nullsLast(textOrder))
-                    .thenComparing(profileOrder);
+                    .thenComparing(labelOrder);
             case "url" -> Comparator.comparing(row -> row.registration().url(), textOrder);
             default -> descending ? profileOrder.reversed() : profileOrder;
         };
         return registrations.stream().map(ServerRow::load).sorted(comparator).toList();
+    }
+
+    private static String profileSortKey(ServerRegistration registration) {
+        String label = registration.label();
+        Matcher clusters = PROFILE_LABEL_CLUSTER.matcher(label);
+        int start = 0;
+        while (clusters.find()) {
+            String cluster = clusters.group();
+            int first = cluster.codePointAt(0);
+            boolean whitespace = cluster.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
+            boolean keycap = (first >= '0' && first <= '9' || first == '#' || first == '*') && cluster.endsWith("\u20E3");
+            if (!whitespace && !keycap && !Character.isEmojiPresentation(first) && !Character.isExtendedPictographic(first)) {
+                break;
+            }
+            start = clusters.end();
+        }
+        String name = label.substring(start);
+        return name.isEmpty() ? registration.profile() : name;
     }
 
     private String sortHeader(String label, String field, String sort, String direction) {

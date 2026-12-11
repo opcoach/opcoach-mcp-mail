@@ -11,7 +11,7 @@ import io.modelcontextprotocol.spec.McpStreamableServerTransportProvider;
 public final class MailMcpServerFactory {
 
     private static final String SERVER_NAME = "opcoach-mcp-mail";
-    private static final String SERVER_VERSION = "1.1.0";
+    private static final String SERVER_VERSION = "1.1.1";
 
     private final McpJsonMapper jsonMapper;
 

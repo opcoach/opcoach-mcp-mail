@@ -10,7 +10,7 @@ The server does not depend on Gmail, Microsoft 365, or any proprietary OAuth flo
 
 In a company, each collaborator installs the server on their own computer and configures their authorized mail accounts. There is no shared company-wide MCP Mail server or centralized store of collaborators' credentials.
 
-Version **1.1.0** requires Java 25 and uses Maven coordinates `ai.opcoach:opcoach-mcp-mail:1.1.0` and Java packages under `ai.opcoach.mailmcp`. Existing profile locations, credential-store identifiers, environment variables, MCP tool names and the MCP registry ID `io.github.opcoach/opcoach-mcp-mail` remain unchanged. See [release notes](CHANGELOG.md).
+Version **1.1.1** requires Java 25 and uses Maven coordinates `ai.opcoach:opcoach-mcp-mail:1.1.1` and Java packages under `ai.opcoach.mailmcp`. Existing profile locations, credential-store identifiers, environment variables, MCP tool names and the MCP registry ID `io.github.opcoach/opcoach-mcp-mail` remain unchanged. See [release notes](CHANGELOG.md).
 
 ![Web manager showing demo mailboxes with emoji profile names, email addresses, and mail checks](docs/images/manager-overview.jpg)
 
@@ -230,6 +230,8 @@ http://127.0.0.1:8095/mcp
 The `Mail check` column tests each profile in the background when the web manager opens and after a server starts. It checks the local MCP health endpoint when the server is running, verifies IMAP access, reads the message count from every configured incoming folder, and confirms that the configured incoming, Sent, and Trash folders exist.
 
 In the **Server** settings, enter an optional **Profile name** such as `🧠 Ideas`. It appears in the manager's profile list. Leave it blank to display the **Profile ID**. Changing only the name keeps the same profile ID, saved password, and MCP URL.
+
+Click the **Profile** column header to sort by name, ignoring leading emoji and whitespace while keeping them visible. Sorting remains case-insensitive; emoji-only names use the profile ID. Click again to reverse the order.
 
 The **Email** column shows the configured IMAP username, which can differ from the sender address. It is available even when the MCP endpoint is stopped. Click the column header to sort by username.
 

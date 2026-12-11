@@ -6,7 +6,7 @@
 
     <groupId>ai.opcoach</groupId>
     <artifactId>opcoach-mcp-mail</artifactId>
-    <version>1.1.0</version>
+    <version>1.1.1</version>
     <name>opcoach-mcp-mail</name>
     <description>Serveur MCP local-first pour boîtes mail IMAP/SMTP génériques.</description>
     <inceptionYear>2026</inceptionYear>
