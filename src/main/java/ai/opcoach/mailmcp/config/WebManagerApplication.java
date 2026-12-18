@@ -254,6 +254,10 @@ public final class WebManagerApplication {
                 handleStartPost(exchange);
                 return;
             }
+            if ("POST".equals(method) && ("/start-all".equals(path) || "/stop-all".equals(path))) {
+                handleBulkPost(exchange, "/start-all".equals(path));
+                return;
+            }
             if ("POST".equals(method) && "/stop".equals(path)) {
                 handleStopPost(exchange);
                 return;
@@ -362,6 +366,10 @@ public final class WebManagerApplication {
         body.append(serverTable(registrations, selected.profile(), sort, direction));
         body.append("</div>");
         body.append("<div class=\"row-actions\">");
+        body.append("<div class=\"bulk-actions\">");
+        body.append(actionButton("/start-all", "Start All", selected.profile(), registrations.isEmpty(), "good", ""));
+        body.append(actionButton("/stop-all", "Stop All", selected.profile(), registrations.isEmpty(), "danger", ""));
+        body.append("</div>");
         body.append(actionButton("/start", "Start", selected.profile(), !selected.registered() || selected.running(), "good", ""));
         body.append(actionButton("/stop", "Stop", selected.profile(), !selected.registered() || !selected.running(), "danger", ""));
         body.append(actionButton("/delete", "Delete", selected.profile(), !selectedRegistered, "warning", "return confirm('Delete this local profile? Mailbox messages will not be deleted.');"));
@@ -707,6 +715,23 @@ public final class WebManagerApplication {
         mcpServerManager.stop(registration);
         healthStatuses.put(healthKey(registration), HealthStatus.stopped());
         redirect(exchange, "/", Map.of("profile", registration.profile(), "status", "Stopped " + registration.profile() + "."));
+    }
+
+    private void handleBulkPost(HttpExchange exchange, boolean start) throws IOException {
+        Map<String, String> values = postForm(exchange);
+        ServerBulkActions.Result result = ServerBulkActions.run(registry.list(), start,
+                mcpServerManager::isRunning, registration -> {
+                    if (start) {
+                        mcpServerManager.start(registration, "", vaultPasswordForStart());
+                        queueHealthCheck(registration, true);
+                    } else {
+                        mcpServerManager.stop(registration);
+                        healthStatuses.put(healthKey(registration), HealthStatus.stopped());
+                    }
+                });
+        redirect(exchange, "/", Map.of("profile", values.getOrDefault("profile", ""),
+                "status", (start ? "Started " : "Stopped ") + result.changed() + " server(s).",
+                "error", String.join("; ", result.errors())));
     }
 
     private void handleDeletePost(HttpExchange exchange) throws IOException {
@@ -1493,6 +1518,7 @@ public final class WebManagerApplication {
                     .details-link { font-size:12px; }
                     .mail-check-detail { margin: 0 0 14px; }
                     .row-actions, .form-actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; align-items:center; margin-top:22px; }
+                    .bulk-actions { display:flex; gap:10px; margin-right:auto; flex-wrap:wrap; }
                     .servers .row-actions, .config .form-actions { flex:0 0 auto; background:white; border-top:1px solid #F0EEF8; margin-top:14px; padding-top:14px; }
                     .inline-action { display:inline; }
                     .profile-name, .email-column { overflow-wrap:anywhere; }

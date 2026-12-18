@@ -255,6 +255,7 @@ Main actions:
 - `Save`: save the selected profile without starting it.
 - `Start`: start the selected local MCP server.
 - `Stop`: stop the selected local MCP server.
+- `Start All` / `Stop All` (bottom left): start stopped servers or stop running servers across all registered profiles. The selected profile stays selected; failures are reported per profile without interrupting the remaining servers.
 - `Delete`: stop the selected local MCP server if needed, then remove its local registration, configuration, and stored password when supported after confirmation.
 - `Copy URL`: copy the local MCP endpoint.
 - `Refresh`: reload server status.
